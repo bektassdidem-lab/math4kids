@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Name Tag Factory</title>
+<style>
+/* =========================================================
+   1. THEME & BASE
+   ========================================================= */
+:root{
+  --num:#2b7de9;          /* numerator colour (blue)     */
+  --den:#f0821e;          /* denominator colour (orange) */
+  --ink:#2d3142;
+  --wall:#e9eff6;
+  --panel:#ffffff;
+  --learn:#2b7de9;
+  --match:#f0821e;
+  --write:#2bb673;
+  --belt:#4a4e69;
+  --good:#2bb673;
+  --bad:#e5484d;
+  --bot:#8ec5ea;
+  --fill:#9cc8f7;
+  --radius:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"Trebuchet MS","Segoe UI",system-ui,-apple-system,sans-serif;
+  color:var(--ink);
+  background:
+    repeating-linear-gradient(90deg,rgba(45,49,66,.035) 0 2px,transparent 2px 120px),
+    linear-gradient(180deg,#dfe8f2 0%,var(--wall) 60%,#d3dce8 100%);
+  font-size:clamp(16px,1.5vmin + 9px,30px);
+  overflow:hidden;
+  -webkit-user-select:none;user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:none}
+button:disabled{cursor:default}
+b.cn,.cn{color:var(--num)}
+b.cd,.cd{color:var(--den)}
+
+#app{
+  height:100vh;height:100dvh;
+  display:grid;grid-template-rows:auto 1fr auto;
+}
+
+/* =========================================================
+   2. TOP BAR & FOOTER
+   ========================================================= */
+.topbar{
+  display:flex;align-items:center;gap:.6em;
+  padding:.45em .8em;
+  background:var(--ink);color:#fff;
+  min-height:64px;
+}
+.topbar .title{font-weight:800;font-size:1.05em;letter-spacing:.02em;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{
+  width:clamp(52px,6vmin,72px);height:clamp(52px,6vmin,72px);
+  border-radius:50%;flex-shrink:0;
+  display:grid;place-items:center;
+  background:rgba(255,255,255,.12);
+  color:#fff;transition:transform .12s,background .2s,opacity .2s;
+}
+.iconbtn:active{transform:scale(.92)}
+.iconbtn svg{width:55%;height:55%}
+.iconbtn.off{opacity:.45}
+.iconbtn.hidden{visibility:hidden}
+
+footer{text-align:center;font-size:.6em;padding:.3em;color:#6b7286;letter-spacing:.05em}
+
+/* =========================================================
+   3. SCREENS
+   ========================================================= */
+main{position:relative;overflow:hidden}
+.screen{
+  position:absolute;inset:0;
+  display:none;
+  padding:clamp(10px,2vmin,28px);
+  overflow:auto;
+}
+.screen.active{display:flex;animation:fadeIn .25s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.shake{animation:shake .4s}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+@keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-14px)}}
+.hop{animation:hop .45s ease}
+
+/* =========================================================
+   4. FRACTION COMPONENTS (horizontal fraction bar — never a slash)
+   ========================================================= */
+.frac{
+  display:inline-flex;flex-direction:column;align-items:center;
+  line-height:1;font-weight:800;vertical-align:middle;
+  padding:0 .12em;
+}
+.frac .fn{color:var(--num)}
+.frac .fd{color:var(--den)}
+.frac .fbar{
+  align-self:stretch;margin:.1em -.08em;
+  height:.11em;min-height:3px;border-radius:.06em;
+  background:var(--ink);
+}
+.frac.dimn .fn{opacity:.2}
+/* labelled fraction: numerator / denominator labels beside it */
+.flab{display:inline-flex;align-items:stretch;gap:.25em}
+.flab .labs{display:flex;flex-direction:column;justify-content:space-between;font-size:.22em;font-weight:800;padding:.35em 0}
+.flab .labs span{white-space:nowrap}
+.flab .labs .ln{color:var(--num)}
+.flab .labs .ld{color:var(--den)}
+.flab .labs .hide{visibility:hidden}
+/* coloured fraction name */
+.nm{white-space:nowrap;font-weight:800}
+/* bar model */
+.barm{width:100%;max-width:520px;height:auto;display:block}
+
+/* =========================================================
+   5. HOME SCREEN
+   ========================================================= */
+#home{flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3vmin,36px)}
+.home-hero{display:flex;align-items:center;gap:clamp(10px,3vmin,40px)}
+.home-hero .bot{width:clamp(90px,20vmin,220px)}
+.home-hero h1{font-size:clamp(30px,6.5vmin,84px);line-height:1.05;font-weight:900}
+.home-hero h1 span{display:block;color:var(--den)}
+.home-hero p{margin-top:.3em;font-size:.95em;color:#4d5470}
+.home-btns{display:flex;gap:clamp(12px,2.5vmin,32px);flex-wrap:wrap;justify-content:center}
+.bigbtn{
+  min-width:clamp(150px,22vmin,280px);
+  padding:.7em 1em .6em;
+  border-radius:var(--radius);
+  color:#fff;font-weight:800;font-size:1.25em;
+  box-shadow:0 6px 0 rgba(0,0,0,.18);
+  display:flex;flex-direction:column;align-items:center;gap:.15em;
+  transition:transform .1s, box-shadow .1s;
+}
+.bigbtn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.bigbtn small{font-size:.52em;font-weight:700;opacity:.9}
+.bigbtn.learn{background:var(--learn)}
+.bigbtn.match{background:var(--match)}
+.bigbtn.write{background:var(--write)}
+
+/* =========================================================
+   6. SHARED PLAY PIECES: belt, box, tag, progress dots
+   ========================================================= */
+.play{flex-direction:column;align-items:center;gap:clamp(8px,2vmin,22px)}
+.dots{display:flex;gap:.35em;flex-wrap:wrap;justify-content:center}
+.dots i{width:.7em;height:.7em;border-radius:50%;background:#c4cdda;display:block;transition:transform .2s}
+.dots i.done{background:var(--ink)}
+.dots i.good{background:var(--good)}
+.dots i.bad{background:var(--den)}
+.dots i.now{background:var(--ink);transform:scale(1.3)}
+
+.play-area{
+  flex:1;width:100%;max-width:1400px;
+  display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(12px,3vmin,40px);
+  align-items:center;
+}
+.station{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
+.box{
+  position:relative;
+  width:clamp(170px,30vmin,340px);aspect-ratio:1.25;
+  background:linear-gradient(180deg,#e2ad72,#cf9356);
+  border:4px solid #a96f3c;border-radius:12px;
+  display:grid;place-items:center;
+  box-shadow:inset 0 -10px 0 rgba(0,0,0,.08);
+  animation:boxIn .5s ease-out;
+}
+.box::before{ /* tape */
+  content:"";position:absolute;top:-4px;left:50%;transform:translateX(-50%);
+  width:22%;height:28%;background:rgba(255,236,190,.75);border-radius:0 0 4px 4px;
+}
+.box .label{
+  position:relative;z-index:1;
+  background:#fff;border-radius:10px;
+  padding:.15em .45em;
+  font-size:clamp(40px,8.5vmin,104px);
+  box-shadow:0 3px 0 rgba(0,0,0,.12);
+}
+.box .stuck{
+  position:absolute;z-index:2;left:50%;bottom:-.9em;transform:translateX(-50%);
+  font-size:clamp(15px,2.4vmin,26px);
+  padding:.25em .8em .25em 1.8em;min-height:0;white-space:nowrap;
+  display:none;
+}
+.box .stuck.show{display:flex;animation:pop .35s ease-out}
+.box.out{animation:boxOut .45s ease-in forwards}
+@keyframes boxIn{from{transform:translateX(-60vw)}to{transform:none}}
+@keyframes boxOut{to{transform:translateX(70vw);opacity:0}}
+.belt{
+  width:110%;height:clamp(22px,3.5vmin,40px);margin-top:4px;
+  border-radius:999px;
+  background:repeating-linear-gradient(90deg,var(--belt) 0 22px,#3a3d56 22px 44px);
+  animation:beltMove 1.2s linear infinite;
+  box-shadow:0 6px 0 #2a2c3d;
+}
+@keyframes beltMove{to{background-position:44px 0}}
+.station .bot{width:clamp(70px,13vmin,150px);margin-bottom:.4em;align-self:flex-start}
+
+.tag{
+  position:relative;
+  display:flex;align-items:center;
+  min-height:clamp(60px,9vmin,96px);
+  padding:.35em .9em .35em 2.1em;
+  background:#fff8e1;
+  border:3px solid var(--ink);
+  border-radius:14px 40px 40px 14px;
+  font-weight:800;font-size:1.2em;
+  box-shadow:0 5px 0 rgba(45,49,66,.25);
+  transition:transform .1s, background .2s, border-color .2s, opacity .2s;
+  text-align:left;white-space:nowrap;
+}
+.tag::before{ /* hole */
+  content:"";position:absolute;left:.7em;top:50%;transform:translateY(-50%);
+  width:.6em;height:.6em;border-radius:50%;
+  background:var(--wall);border:3px solid var(--ink);
+}
+button.tag:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(45,49,66,.25)}
+.tag.good{background:#d9f6e7;border-color:var(--good)}
+.tag.bad{background:#fde8e8;border-color:var(--bad)}
+.tag.used{opacity:.35;text-decoration:line-through}
+.bigtag{font-size:clamp(24px,4.6vmin,52px);margin-bottom:clamp(10px,3vmin,40px);animation:boxIn .5s ease-out}
+.tag-list{display:flex;flex-direction:column;gap:clamp(10px,2vmin,22px);width:100%;max-width:560px}
+.tag-list.boxes{flex-direction:row;justify-content:center;flex-wrap:wrap}
+.boxopt{
+  width:clamp(92px,16vmin,180px);aspect-ratio:1.1;
+  background:linear-gradient(180deg,#e2ad72,#cf9356);
+  border:4px solid #a96f3c;border-radius:12px;
+  display:grid;place-items:center;
+  box-shadow:0 5px 0 rgba(45,49,66,.25);
+  transition:transform .1s, opacity .2s;
+}
+.boxopt:active{transform:translateY(3px)}
+.boxopt .label{background:#fff;border-radius:8px;padding:.1em .35em;font-size:clamp(28px,5.6vmin,66px)}
+.boxopt.good{outline:6px solid var(--good)}
+.boxopt.bad{outline:6px solid var(--bad)}
+.boxopt.used{opacity:.35}
+.prompt{font-weight:800;font-size:1.05em;text-align:center}
+
+/* =========================================================
+   7. LEARN ROOM
+   ========================================================= */
+#learn{flex-direction:column;align-items:center;gap:clamp(10px,2vmin,24px)}
+.slide{
+  position:relative;
+  flex:1;width:100%;max-width:1200px;
+  background:var(--panel);border-radius:var(--radius);
+  box-shadow:0 6px 0 rgba(45,49,66,.12);
+  padding:clamp(14px,3vmin,40px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2vmin,28px);
+  text-align:center;
+}
+.slide h2{font-size:1.5em;font-weight:900}
+.slide .big{font-size:clamp(56px,12vmin,150px)}
+.slide p{max-width:32em;color:#4d5470;line-height:1.35}
+.slide p b:not(.cn):not(.cd){color:var(--ink)}
+.slide .visual{display:flex;align-items:center;justify-content:center;gap:clamp(14px,4vmin,60px);flex-wrap:wrap;width:100%}
+.slide .say{font-size:clamp(28px,5.5vmin,64px)}
+.slide .col{display:flex;flex-direction:column;align-items:center;gap:.4em;min-width:min(300px,80vw)}
+.slide .col .frac{font-size:clamp(44px,8vmin,100px)}
+.slide .col .nm{font-size:clamp(22px,3.8vmin,44px)}
+.sbig{color:var(--bad);text-decoration:underline;text-decoration-thickness:.12em}
+.chips{display:flex;flex-wrap:wrap;gap:.5em;justify-content:center}
+.chip{background:#fff4e6;border:2px solid #f7c58f;border-radius:999px;padding:.2em .8em;font-weight:800;white-space:nowrap}
+.chips-title{font-weight:800;color:var(--bad);font-size:.95em}
+.speaker{
+  position:absolute;top:clamp(8px,1.6vmin,20px);right:clamp(8px,1.6vmin,20px);
+  width:clamp(52px,6.5vmin,76px);height:clamp(52px,6.5vmin,76px);border-radius:50%;
+  background:var(--learn);color:#fff;display:grid;place-items:center;
+  box-shadow:0 4px 0 #1d5fb5;
+}
+.speaker:active{transform:translateY(3px);box-shadow:0 1px 0 #1d5fb5}
+.speaker svg{width:58%;height:58%}
+.navrow{display:flex;gap:1em;align-items:center;flex-wrap:wrap;justify-content:center}
+.navbtn{
+  min-width:clamp(110px,15vmin,190px);min-height:60px;
+  padding:.4em 1em;border-radius:999px;
+  background:var(--ink);color:#fff;font-weight:800;font-size:1em;
+  box-shadow:0 5px 0 rgba(0,0,0,.2);
+}
+.navbtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.navbtn:disabled{opacity:.3}
+.navbtn.go{background:var(--learn)}
+
+/* =========================================================
+   8. WRITE: typed tag + on-screen keyboard
+   ========================================================= */
+.typed{
+  width:100%;max-width:620px;justify-content:flex-start;
+  font-size:1.35em;min-height:clamp(66px,10vmin,104px);overflow:hidden;
+}
+.typed .txt{min-height:1em;white-space:pre}
+.typed .txt .w-ok{color:var(--good)}
+.typed .txt .w-bad{color:var(--bad);text-decoration:underline wavy;text-decoration-thickness:2px}
+.typed .caret{display:inline-block;width:3px;height:1.1em;background:var(--ink);margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.kbd{display:flex;flex-direction:column;gap:clamp(5px,1vmin,10px);width:100%;max-width:640px}
+.kbd .row{display:flex;gap:clamp(4px,.8vmin,9px);justify-content:center}
+.key{
+  flex:1;max-width:clamp(36px,6.4vmin,62px);
+  height:clamp(48px,7.2vmin,72px);
+  border-radius:10px;background:#fff;
+  font-weight:800;font-size:1em;
+  box-shadow:0 4px 0 #b9c2d0;
+}
+.key:active{transform:translateY(3px);box-shadow:0 1px 0 #b9c2d0}
+.key.wide{max-width:none;flex:2.2}
+.key.space{max-width:none;flex:4}
+.stampbtn{
+  align-self:center;margin-top:.3em;
+  min-width:clamp(170px,24vmin,280px);min-height:64px;
+  border-radius:999px;background:var(--write);color:#fff;
+  font-weight:900;font-size:1.15em;box-shadow:0 6px 0 #1d8a55;
+}
+.stampbtn:active{transform:translateY(4px);box-shadow:0 2px 0 #1d8a55}
+.copyline{font-size:1.2em}
+
+/* =========================================================
+   9. FEEDBACK PANEL (teaching moment after a wrong answer)
+   ========================================================= */
+.fbwrap{
+  position:absolute;inset:0;z-index:20;
+  background:rgba(233,239,246,.82);
+  display:none;place-items:center;padding:clamp(10px,2vmin,24px);
+}
+.fbwrap.open{display:grid;animation:fadeIn .2s}
+.fbcard{
+  position:relative;
+  background:#fff;border-radius:var(--radius);border:4px solid var(--den);
+  width:min(760px,100%);max-height:100%;overflow:auto;
+  padding:clamp(14px,3vmin,34px);
+  display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.8vmin,20px);
+  text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.2);
+}
+.fbcard h3{font-size:1.4em;font-weight:900;color:var(--den)}
+.fbcard .fbfrac{font-size:clamp(48px,9vmin,110px)}
+.fbcard .rule{font-size:1.1em;font-weight:700;line-height:1.35}
+.fbcard .rule + .rule{margin-top:-.4em}
+.fbcard .chosen{color:#4d5470}
+.fbcard .chosen .frac{font-size:1.4em}
+.fbcard .speaker{background:var(--den);box-shadow:0 4px 0 #b85f10}
+.fbbtn{
+  min-width:clamp(160px,22vmin,260px);min-height:60px;border-radius:999px;
+  background:var(--ink);color:#fff;font-weight:900;font-size:1.05em;box-shadow:0 5px 0 rgba(0,0,0,.2);
+}
+.fbbtn:active{transform:translateY(3px)}
+
+/* =========================================================
+   10. RESULTS
+   ========================================================= */
+#results{flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2vmin,22px);text-align:center}
+#results .bot{width:clamp(90px,17vmin,200px)}
+#results h2{font-size:1.8em;font-weight:900}
+#results .score{font-size:1.2em;font-weight:800}
+.shelf{display:flex;flex-wrap:wrap;gap:.5em;justify-content:center;max-width:1100px}
+.minitag{
+  font-size:.72em;min-height:0;padding:.25em .8em .25em 2.1em;box-shadow:0 3px 0 rgba(45,49,66,.2);
+  animation:pop .35s ease-out backwards;
+}
+.minitag.miss{background:#eef1f5;border-color:#aab3c2;color:#6b7286}
+
+/* =========================================================
+   11. SETTINGS MODAL
+   ========================================================= */
+.modal{
+  position:fixed;inset:0;background:rgba(30,33,46,.55);
+  display:none;place-items:center;z-index:50;padding:16px;
+}
+.modal.open{display:grid;animation:fadeIn .2s}
+.card{
+  background:#fff;border-radius:var(--radius);
+  width:min(560px,100%);
+  padding:clamp(16px,3vmin,32px);
+  display:flex;flex-direction:column;gap:.8em;
+  box-shadow:0 10px 30px rgba(0,0,0,.25);
+}
+.card h2{font-size:1.4em;font-weight:900}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:1em;min-height:60px}
+.switch{
+  width:96px;height:52px;border-radius:999px;background:#c4cdda;position:relative;transition:background .2s;flex-shrink:0;
+}
+.switch::after{
+  content:"";position:absolute;top:6px;left:6px;width:40px;height:40px;border-radius:50%;background:#fff;transition:left .2s;
+  box-shadow:0 2px 4px rgba(0,0,0,.2);
+}
+.switch.on{background:var(--good)}
+.switch.on::after{left:50px}
+.resetbtn,.okbtn{min-height:56px;border-radius:999px;padding:.3em 1.2em;font-weight:800;font-size:.95em}
+.resetbtn{background:#fde8e8;color:var(--bad)}
+.okbtn{background:var(--ink);color:#fff}
+.confirm{display:none;gap:.6em;align-items:center;flex-wrap:wrap}
+.confirm.show{display:flex}
+.confirm .yes{background:var(--bad);color:#fff}
+
+/* =========================================================
+   12. RESPONSIVE: phone / portrait / short screens
+   ========================================================= */
+@media (orientation:portrait){
+  .play-area{grid-template-columns:1fr;align-content:start}
+  .home-hero{flex-direction:column;text-align:center}
+  .home-btns{flex-direction:column;width:100%;align-items:center}
+  .bigbtn{width:min(360px,90%)}
+  .station .bot{display:none}
+  .bigtag{margin-bottom:.6em}
+  .slide{padding-top:clamp(64px,10vmin,90px)}
+  .slide .visual{flex-wrap:nowrap;gap:10px}
+  .slide .col{min-width:0;flex:1}
+  .slide .col .frac{font-size:clamp(30px,9vw,60px)}
+  .slide .col .nm{font-size:clamp(14px,4vw,24px);white-space:normal}
+  .slide .say{font-size:clamp(22px,7vw,40px)}
+}
+@media (max-height:560px) and (orientation:landscape){
+  .station .bot{display:none}
+  .home-hero .bot{width:80px}
+  .key{height:40px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== TOP BAR ===================== -->
+  <header class="topbar">
+    <button class="iconbtn hidden" id="btnHome" aria-label="Home">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>
+    </button>
+    <div class="title" id="barTitle"></div>
+    <button class="iconbtn" id="btnMusic" aria-label="Music on or off">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4v10.6A3.5 3.5 0 1 0 11 18V8h7v6.6A3.5 3.5 0 1 0 20 18V4z"/></svg>
+    </button>
+    <button class="iconbtn" id="btnSettings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <!-- ===================== HOME ===================== -->
+    <section class="screen active" id="home">
+      <div class="home-hero">
+        <div class="bot" data-bot></div>
+        <div>
+          <h1>Name Tag<span>Factory</span></h1>
+          <p>Give every fraction its name!</p>
+        </div>
+      </div>
+      <div class="home-btns">
+        <button class="bigbtn learn" data-go="learn">Learn<small>How to read fractions</small></button>
+        <button class="bigbtn match" data-go="match">Match<small id="bestMatch">Not played yet</small></button>
+        <button class="bigbtn write" data-go="write">Write<small id="bestWrite">Not played yet</small></button>
+      </div>
+    </section>
+
+    <!-- ===================== LEARN ROOM ===================== -->
+    <section class="screen" id="learn">
+      <div class="dots" id="learnDots"></div>
+      <div class="slide" id="learnSlide"></div>
+      <div class="navrow">
+        <button class="navbtn" id="learnBack">Back</button>
+        <button class="navbtn go" id="learnNext">Next</button>
+      </div>
+    </section>
+
+    <!-- ===================== MATCH ===================== -->
+    <section class="screen play" id="match">
+      <div class="dots" id="matchDots"></div>
+      <div class="play-area">
+        <div class="station">
+          <div class="bot" data-bot id="matchBot"></div>
+          <div class="tag bigtag" id="matchBigTag" style="display:none"></div>
+          <div class="box" id="matchBoxWrap"><div class="label" id="matchBox"></div><div class="tag stuck" id="matchStuck"></div></div>
+          <div class="belt"></div>
+        </div>
+        <div class="station" style="justify-content:center">
+          <div class="prompt" id="matchPrompt">Which tag fits this box?</div>
+          <div class="tag-list" id="matchOpts" style="margin-top:.8em"></div>
+        </div>
+      </div>
+      <div class="fbwrap" id="matchFb"><div class="fbcard" id="matchFbCard"></div></div>
+    </section>
+
+    <!-- ===================== WRITE ===================== -->
+    <section class="screen play" id="write">
+      <div class="dots" id="writeDots"></div>
+      <div class="play-area">
+        <div class="station">
+          <div class="bot" data-bot id="writeBot"></div>
+          <div class="box" id="writeBoxWrap"><div class="label" id="writeBox"></div><div class="tag stuck" id="writeStuck"></div></div>
+          <div class="belt"></div>
+        </div>
+        <div class="station" style="justify-content:center;gap:clamp(8px,1.6vmin,18px)">
+          <div class="prompt" id="writePrompt">Write the name on the tag.</div>
+          <div class="tag typed" id="typedTag"><span class="txt" id="typedTxt"></span><span class="caret"></span></div>
+          <div class="kbd" id="kbd"></div>
+          <button class="stampbtn" id="stampBtn">Stamp</button>
+        </div>
+      </div>
+      <div class="fbwrap" id="writeFb"><div class="fbcard" id="writeFbCard"></div></div>
+    </section>
+
+    <!-- ===================== RESULTS ===================== -->
+    <section class="screen" id="results">
+      <div class="bot" data-bot id="resBot"></div>
+      <h2 id="resTitle">Line complete!</h2>
+      <div class="score" id="resScore"></div>
+      <div class="shelf" id="resShelf"></div>
+      <div class="navrow">
+        <button class="navbtn" id="resAgain">Play again</button>
+        <button class="navbtn go" id="resHome">Home</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>Didem İnce</footer>
+</div>
+
+<!-- ===================== SETTINGS MODAL ===================== -->
+<div class="modal" id="settings">
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="setrow"><span>Music</span><button class="switch" id="swMusic" aria-label="Music"></button></div>
+    <div class="setrow"><span>Sound effects</span><button class="switch" id="swSfx" aria-label="Sound effects"></button></div>
+    <div class="setrow">
+      <button class="resetbtn" id="resetBtn">Reset progress</button>
+    </div>
+    <div class="confirm" id="resetConfirm">
+      <span>Delete all scores?</span>
+      <button class="resetbtn yes" id="resetYes">Yes, reset</button>
+      <button class="okbtn" id="resetNo">No</button>
+    </div>
+    <div class="setrow" style="justify-content:flex-end"><button class="okbtn" id="setClose">Done</button></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   1. STATE & STORAGE
+   ========================================================= */
+const SAVE_KEY = "nameTagFactory_v1";
+const defaultSave = () => ({ best:{match:null, write:null}, settings:{music:true, sfx:true} });
+let save = loadSave();
+
+function loadSave(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return defaultSave();
+    const s = JSON.parse(raw);
+    const d = defaultSave();
+    return { best:Object.assign(d.best, s.best||{}), settings:Object.assign(d.settings, s.settings||{}) };
+  }catch(e){ return defaultSave(); }
+}
+function writeSave(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){}
+}
+const $ = id => document.getElementById(id);
+
+/* =========================================================
+   2. FRACTION WORDS (numerator = cardinal, denominator = ordinal)
+   ========================================================= */
+const CARD = ["zero","one","two","three","four","five","six","seven","eight","nine","ten",
+  "eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
+const ORD = {2:"half",3:"third",4:"quarter",5:"fifth",6:"sixth",7:"seventh",8:"eighth",9:"ninth",10:"tenth",
+  11:"eleventh",12:"twelfth",13:"thirteenth",14:"fourteenth",15:"fifteenth",16:"sixteenth",
+  17:"seventeenth",18:"eighteenth",19:"nineteenth",20:"twentieth"};
+const ALL_ORD = new Set(Object.values(ORD).flatMap(w => [w, w==="half" ? "halves" : w+"s"]).concat(["fourth","fourths"]));
+
+function denWord(n,d){ const w = ORD[d]; if(n === 1) return w; return d === 2 ? "halves" : w + "s"; }
+function fracName(n,d){ return CARD[n] + "-" + denWord(n,d); }      // displayed form (hyphen)
+function fracSay(n,d){ return CARD[n] + " " + denWord(n,d); }        // spoken form
+function nameHTML(n,d){
+  return `<span class="nm"><span class="cn">${CARD[n]}</span>-<span class="cd">${denWord(n,d)}</span></span>`;
+}
+
+/* =========================================================
+   3. FRACTION VISUALS (always a horizontal fraction bar)
+   ========================================================= */
+function fracHTML(n, d, cls=""){
+  return `<span class="frac ${cls}"><span class="fn">${n}</span><span class="fbar"></span><span class="fd">${d}</span></span>`;
+}
+function fracLabHTML(n, d, show={num:true,den:true}, cls=""){
+  return `<span class="flab">${fracHTML(n,d,cls)}<span class="labs">
+    <span class="ln ${show.num?'':'hide'}">← numerator</span>
+    <span class="ld ${show.den?'':'hide'}">← denominator</span></span></span>`;
+}
+function barSVG(n, d){
+  const W = 400, H = 56, w = W/d;
+  let parts = "";
+  for(let i=0;i<d;i++){
+    parts += `<rect x="${(i*w+1.5).toFixed(2)}" y="1.5" width="${(w).toFixed(2)}" height="${H-3}" fill="${i<n?'var(--fill)':'#ffffff'}" stroke="#2d3142" stroke-width="2.5"/>`;
+  }
+  return `<svg class="barm" viewBox="0 0 ${W+3} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${parts}</svg>`;
+}
+
+/* =========================================================
+   4. TAGBOT (SVG character)
+   ========================================================= */
+function tagbotSVG(){
+  return `<svg viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <line x1="60" y1="10" x2="60" y2="26" stroke="#2d3142" stroke-width="4"/>
+    <circle cx="60" cy="9" r="7" fill="#f0821e"/>
+    <rect x="18" y="24" width="84" height="58" rx="20" fill="var(--bot)" stroke="#2d3142" stroke-width="4"/>
+    <rect x="30" y="35" width="60" height="36" rx="11" fill="#1f2a44"/>
+    <circle cx="48" cy="50" r="6" fill="#5ef2c2"/>
+    <circle cx="72" cy="50" r="6" fill="#5ef2c2"/>
+    <path d="M48 61 Q60 68 72 61" stroke="#5ef2c2" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <rect x="52" y="82" width="16" height="8" fill="#2d3142"/>
+    <rect x="10" y="94" width="16" height="30" rx="8" fill="var(--bot)" stroke="#2d3142" stroke-width="4"/>
+    <rect x="94" y="94" width="16" height="30" rx="8" fill="var(--bot)" stroke="#2d3142" stroke-width="4"/>
+    <rect x="28" y="88" width="64" height="44" rx="14" fill="var(--bot)" stroke="#2d3142" stroke-width="4"/>
+    <rect x="42" y="104" width="36" height="7" rx="3.5" fill="#2d3142"/>
+    <circle cx="42" cy="140" r="8" fill="#2d3142"/>
+    <circle cx="78" cy="140" r="8" fill="#2d3142"/>
+  </svg>`;
+}
+document.querySelectorAll("[data-bot]").forEach(el => el.innerHTML = tagbotSVG());
+function hop(el){ el.classList.remove("hop"); void el.offsetWidth; el.classList.add("hop"); }
+function shakeEl(el){ el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+
+/* =========================================================
+   5. AUDIO: sound effects + background music (Web Audio, no files)
+   ========================================================= */
+const A = { ctx:null, master:null, music:null, timer:null, step:0, next:0 };
+function ac(){
+  if(!A.ctx){
+    const C = window.AudioContext || window.webkitAudioContext;
+    if(!C) return null;
+    A.ctx = new C();
+    A.master = A.ctx.createGain(); A.master.gain.value = .9; A.master.connect(A.ctx.destination);
+    A.music = A.ctx.createGain(); A.music.gain.value = .55; A.music.connect(A.master);
+  }
+  if(A.ctx.state === "suspended") A.ctx.resume();
+  return A.ctx;
+}
+const mf = m => 440 * Math.pow(2, (m-69)/12);
+function tone(freq, start, dur, type="sine", vol=.2, dest){
+  const c = A.ctx, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, start);
+  g.gain.setValueAtTime(.0001, start);
+  g.gain.exponentialRampToValueAtTime(vol, start+.015);
+  g.gain.exponentialRampToValueAtTime(.0001, start+dur);
+  o.connect(g); g.connect(dest || A.master);
+  o.start(start); o.stop(start+dur+.05);
+}
+function noise(start, dur, vol=.2, hp=800, dest){
+  const c = A.ctx, len = Math.floor(c.sampleRate*dur);
+  const buf = c.createBuffer(1, len, c.sampleRate), data = buf.getChannelData(0);
+  for(let i=0;i<len;i++) data[i] = (Math.random()*2-1) * (1 - i/len);
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = buf; f.type = "highpass"; f.frequency.value = hp; g.gain.value = vol;
+  s.connect(f); f.connect(g); g.connect(dest || A.master); s.start(start);
+}
+const SFX = {
+  click(){ tone(660, A.ctx.currentTime, .06, "triangle", .12); },
+  correct(){ const t=A.ctx.currentTime; tone(784,t,.18,"triangle",.22); tone(1047,t+.1,.3,"triangle",.22); },
+  wrong(){ const t=A.ctx.currentTime; tone(220,t,.22,"sine",.25); tone(196,t+.12,.28,"sine",.22); },
+  stamp(){ const t=A.ctx.currentTime; tone(120,t,.18,"sine",.45); noise(t,.08,.25,1200); },
+  belt(){ const t=A.ctx.currentTime; noise(t,.35,.06,2500); },
+  fanfare(){ const t=A.ctx.currentTime; [72,76,79,84].forEach((m,i)=>tone(mf(m),t+i*.13,.35,"triangle",.22)); tone(mf(84),t+.55,.6,"triangle",.2); }
+};
+function sfx(name){ if(!save.settings.sfx) return; if(!ac()) return; try{ SFX[name](); }catch(e){} }
+
+/* quiet music loop: pentatonic plucks + soft bass + light factory tick */
+const MEL = [[72,null,76,null,79,null,76,null,74,null,76,null,72,null,null,null],
+             [81,null,79,null,76,null,79,null,74,null,72,null,74,null,null,null]];
+const BASS = [48,45,41,43];
+const STEP = .26;
+function scheduleMusic(){
+  const c = A.ctx;
+  while(A.next < c.currentTime + .4){
+    const bar = Math.floor(A.step/16) % 2, s = A.step % 16;
+    const m = MEL[bar][s];
+    if(m) tone(mf(m), A.next, .5, "triangle", .035, A.music);
+    if(s % 4 === 0) tone(mf(BASS[(Math.floor(A.step/4)) % 4]), A.next, .9, "sine", .05, A.music);
+    if(s % 2 === 1) noise(A.next, .03, .012, 6000, A.music);
+    A.next += STEP; A.step++;
+  }
+}
+function startMusic(){
+  if(!ac() || A.timer) return;
+  A.next = A.ctx.currentTime + .1;
+  A.timer = setInterval(scheduleMusic, 100);
+}
+function stopMusic(){ clearInterval(A.timer); A.timer = null; }
+document.addEventListener("pointerdown", () => { ac(); if(save.settings.music) startMusic(); }, {once:true});
+
+/* =========================================================
+   6. SPEECH (only in teaching moments: Learn Room + feedback)
+   ========================================================= */
+let voice = null;
+function pickVoice(){
+  if(!("speechSynthesis" in window)) return;
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find(v => /en[-_]GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+}
+if("speechSynthesis" in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text){
+  if(!("speechSynthesis" in window)) return;
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice ? voice.lang : "en-GB";
+    if(voice) u.voice = voice;
+    u.rate = .88;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function stopSpeak(){ if("speechSynthesis" in window) try{ speechSynthesis.cancel(); }catch(e){} }
+const SPEAKER_ICON = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>`;
+
+/* =========================================================
+   7. SCREEN NAVIGATION
+   ========================================================= */
+const TITLES = { home:"", learn:"Learn Room", match:"Match Line", write:"Write Line", results:"Name Tag Factory" };
+let current = "home";
+let lastPlayed = null;
+let pending = [];                       // timers to cancel when leaving a screen
+function later(fn, ms){ const t = setTimeout(fn, ms); pending.push(t); return t; }
+function clearPending(){ pending.forEach(clearTimeout); pending = []; }
+
+function show(id){
+  clearPending(); stopSpeak();
+  document.querySelectorAll(".fbwrap").forEach(f => f.classList.remove("open"));
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+  current = id;
+  $("barTitle").textContent = TITLES[id];
+  $("btnHome").classList.toggle("hidden", id === "home");
+  if(id === "home") renderHome();
+}
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
+  sfx("click");
+  const go = b.dataset.go;
+  if(go === "learn") startLearn();
+  if(go === "match") startMatch();
+  if(go === "write") startWrite();
+}));
+$("btnHome").addEventListener("click", () => { sfx("click"); show("home"); });
+
+/* =========================================================
+   8. HOME
+   ========================================================= */
+function renderHome(){
+  const fmt = v => v === null ? "Not played yet" : `Best: ${v} out of 10`;
+  $("bestMatch").textContent = fmt(save.best.match);
+  $("bestWrite").textContent = fmt(save.best.write);
+}
+
+/* =========================================================
+   9. QUESTION POOL & ROUND BUILDER
+      Proper fractions, denominators 2–20, one round = 10 boxes.
+      First 3 boxes: denominators 2–5. No repeats, no same denominator twice in a row.
+   ========================================================= */
+const ROUND = 10;
+const rint = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function makeRound(){
+  const out = [], used = new Set(); let lastD = 0, guard = 0;
+  while(out.length < ROUND && guard++ < 5000){
+    const d = out.length < 3 ? rint(2,5) : rint(2,20);
+    if(d === lastD) continue;
+    const n = rint(1, d-1), key = n + "_" + d;
+    if(used.has(key)) continue;
+    used.add(key); out.push([n,d]); lastD = d;
+  }
+  return out;
+}
+function renderDots(id, idx, results){
+  $(id).innerHTML = Array.from({length:ROUND}, (_,i) => {
+    let c = "";
+    if(i < idx) c = results[i] ? "good" : "bad";
+    else if(i === idx) c = "now";
+    return `<i class="${c}"></i>`;
+  }).join("");
+}
+function boxIn(wrapId){
+  const box = $(wrapId);
+  box.classList.remove("out"); box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
+  sfx("belt");
+}
+function boxOut(wrapId){ $(wrapId).classList.add("out"); }
+
+/* =========================================================
+   10. TEACHING RULES (used by Match and Write feedback)
+   ========================================================= */
+function rule(kind, n, d){
+  switch(kind){
+    case "addS": return { txt:`The numerator is more than 1 → add <b class="cd">s</b>.`,
+                          say:"The numerator is more than one, so we add s." };
+    case "noS":  return { txt:`The numerator is 1 → no <b class="cd">s</b>.`,
+                          say:"The numerator is one, so there is no s." };
+    case "swap": return { txt:`The <b class="cn">numerator</b> is on top. The <b class="cd">denominator</b> is at the bottom.`,
+                          say:"The numerator is on top. The denominator is at the bottom." };
+    case "den":  return { txt:`The denominator is <b class="cd">${d}</b> → <b class="cd">${denWord(n,d)}</b>.`,
+                          say:`The denominator is ${d}, so we say ${denWord(n,d)}.` };
+    case "num":  return { txt:`The numerator is <b class="cn">${n}</b> → <b class="cn">${CARD[n]}</b>.`,
+                          say:`The numerator is ${n}, so we say ${CARD[n]}.` };
+    case "spell":return { txt:`Check the spelling: <b class="cd">${denWord(n,d)}</b>`,
+                          say:`Check the spelling of ${denWord(n,d)}.` };
+    case "two":  return { txt:`Write two words: the <b class="cn">numerator</b>, then the <b class="cd">denominator</b>.`,
+                          say:"Write two words. First the numerator, then the denominator." };
+  }
+}
+function openFeedback(wrapId, cardId, html, sayText, btnLabel, onBtn){
+  const card = $(cardId);
+  card.innerHTML = `<button class="speaker" aria-label="Listen">${SPEAKER_ICON}</button>${html}
+    <button class="fbbtn">${btnLabel}</button>`;
+  card.querySelector(".speaker").addEventListener("click", () => speak(sayText));
+  card.querySelector(".fbbtn").addEventListener("click", () => { sfx("click"); stopSpeak(); $(wrapId).classList.remove("open"); onBtn(); });
+  $(wrapId).classList.add("open");
+  later(() => speak(sayText), 250);
+}
+
+/* =========================================================
+   11. LEARN ROOM (5 slides, read aloud)
+   ========================================================= */
+const LEARN_SLIDES = [
+  { title:"The denominator",
+    html:() => `<div class="visual"><span class="big">${fracLabHTML(1,4,{num:false,den:true},"dimn")}</span></div>
+      ${barSVG(0,4)}
+      <p>The <b class="cd">denominator</b> is the <b>bottom</b> number.<br>It tells us how many <b>equal parts</b> the whole has.</p>`,
+    say:"The denominator is the bottom number. It tells us how many equal parts the whole has. Here there are four equal parts." },
+  { title:"The numerator",
+    html:() => `<div class="visual"><span class="big">${fracLabHTML(3,4,{num:true,den:true})}</span></div>
+      ${barSVG(3,4)}
+      <p>The <b class="cn">numerator</b> is the <b>top</b> number.<br>It tells us how many parts we <b>have</b>.</p>`,
+    say:"The numerator is the top number. It tells us how many parts we have. We have three parts." },
+  { title:"Say the fraction",
+    html:() => `<div class="visual"><span class="big">${fracHTML(3,8)}</span><span class="say">${nameHTML(3,8)}</span></div>
+      <p>Say the <b class="cn">numerator</b> like a normal number: <b class="cn">three</b>.<br>
+         Say the <b class="cd">denominator</b> like this: <b class="cd">eighths</b>.</p>
+      <div class="chips-title">Watch the spelling!</div>
+      <div class="chips">${[5,8,9,12,20].map(d=>`<span class="chip"><span class="cd">${d}</span> → ${ORD[d]}</span>`).join("")}</div>`,
+    say:"Three eighths. Say the numerator like a normal number: three. Say the denominator like this: eighths. Watch the spelling: fifth, eighth, ninth, twelfth, twentieth." },
+  { title:"More than one part? Add s",
+    html:() => `<div class="visual">
+        <div class="col">${fracHTML(1,5)}${barSVG(1,5)}<span class="nm"><span class="cn">one</span>-<span class="cd">fifth</span></span></div>
+        <div class="col">${fracHTML(2,5)}${barSVG(2,5)}<span class="nm"><span class="cn">two</span>-<span class="cd">fifth</span><span class="sbig">s</span></span></div>
+      </div>
+      <p>If the <b class="cn">numerator</b> is more than 1, add <b class="cd">s</b>.</p>`,
+    say:"One fifth. Two fifths. If the numerator is more than one, we add s." },
+  { title:"Special names",
+    html:() => `<div class="visual">
+        <div class="col">${fracHTML(1,2)}${barSVG(1,2)}${nameHTML(1,2)}</div>
+        <div class="col">${fracHTML(1,4)}${barSVG(1,4)}${nameHTML(1,4)}</div>
+        <div class="col">${fracHTML(3,4)}${barSVG(3,4)}${nameHTML(3,4)}</div>
+      </div>
+      <p><b class="cd">2</b> equal parts → <b class="cd">half</b>. &nbsp; <b class="cd">4</b> equal parts → <b class="cd">quarter</b>.</p>`,
+    say:"Two equal parts: one half. Four equal parts: one quarter, three quarters." }
+];
+let learnIdx = 0;
+function startLearn(){ learnIdx = 0; show("learn"); renderLearn(); }
+function renderLearn(){
+  const s = LEARN_SLIDES[learnIdx];
+  $("learnSlide").innerHTML = `<button class="speaker" aria-label="Listen">${SPEAKER_ICON}</button><h2>${s.title}</h2>${s.html()}`;
+  $("learnSlide").querySelector(".speaker").addEventListener("click", () => speak(s.say));
+  $("learnDots").innerHTML = LEARN_SLIDES.map((_,i)=>`<i class="${i<learnIdx?'done':i===learnIdx?'now':''}"></i>`).join("");
+  $("learnBack").disabled = learnIdx === 0;
+  $("learnNext").textContent = learnIdx === LEARN_SLIDES.length-1 ? "Go to Match" : "Next";
+  later(() => speak(s.say), 300);
+}
+$("learnBack").addEventListener("click", () => { if(learnIdx>0){ sfx("click"); clearPending(); learnIdx--; renderLearn(); } });
+$("learnNext").addEventListener("click", () => {
+  sfx("click"); clearPending();
+  if(learnIdx < LEARN_SLIDES.length-1){ learnIdx++; renderLearn(); } else startMatch();
+});
+
+/* =========================================================
+   12. MATCH LINE
+       Type "name": box shows a fraction → pick 1 of 3 tags.
+       Type "frac": a tag is shown → pick 1 of 3 boxes.
+   ========================================================= */
+const M = { qs:[], types:[], idx:0, results:[], firstTry:true, locked:false };
+
+function nameDistractors(n,d){
+  const c = [];
+  if(n > 1) c.push({ t:CARD[n] + "-" + ORD[d], why:"addS" });
+  if(n === 1 && d !== 2) c.push({ t:"one-" + ORD[d] + "s", why:"noS" });
+  if(n >= 2) c.push({ t:fracName(d,n), why:"swap" });
+  c.push({ t:CARD[n] + "-" + CARD[d], why:"den" });
+  for(const dd of [d-1, d+1]) if(dd >= 2 && dd <= 20 && n < dd) c.push({ t:fracName(n,dd), why:"den" });
+  const right = fracName(n,d), seen = new Set([right]);
+  return shuffle(c).filter(x => !seen.has(x.t) && seen.add(x.t)).slice(0,2);
+}
+function fracDistractors(n,d){
+  const c = [];
+  if(n >= 2) c.push([d,n]);
+  for(const dd of [d-1, d+1]) if(dd >= 2 && dd <= 20 && n < dd) c.push([n,dd]);
+  for(const nn of [n-1, n+1]) if(nn >= 1 && nn < d) c.push([nn,d]);
+  const seen = new Set([n+"_"+d]);
+  let out = shuffle(c).filter(x => !seen.has(x[0]+"_"+x[1]) && seen.add(x[0]+"_"+x[1]));
+  while(out.length < 2){                       // fallback (only needed for very small fractions)
+    const dd = rint(2,9), nn = rint(1,dd-1), k = nn+"_"+dd;
+    if(!seen.has(k)){ seen.add(k); out.push([nn,dd]); }
+  }
+  return out.slice(0,2);
+}
+
+function startMatch(){
+  M.qs = makeRound();
+  M.types = shuffle(Array(5).fill("name").concat(Array(5).fill("frac")));
+  M.idx = 0; M.results = [];
+  show("match"); renderMatch();
+}
+function renderMatch(){
+  const [n,d] = M.qs[M.idx], type = M.types[M.idx];
+  M.firstTry = true; M.locked = false;
+  renderDots("matchDots", M.idx, M.results);
+  $("matchStuck").classList.remove("show");
+  const opts = $("matchOpts");
+  if(type === "name"){
+    $("matchBigTag").style.display = "none";
+    $("matchBoxWrap").style.display = "";
+    $("matchBox").innerHTML = fracHTML(n,d);
+    boxIn("matchBoxWrap");
+    $("matchPrompt").textContent = "Which tag fits this box?";
+    const list = shuffle([{ t:fracName(n,d), why:"ok" }, ...nameDistractors(n,d)]);
+    opts.className = "tag-list";
+    opts.innerHTML = list.map(o => `<button class="tag" data-why="${o.why}">${o.t}</button>`).join("");
+    opts.querySelectorAll("button").forEach(b => b.addEventListener("click", () => pickName(b)));
+  }else{
+    $("matchBoxWrap").style.display = "none";
+    const bt = $("matchBigTag");
+    bt.style.display = ""; bt.textContent = fracName(n,d);
+    bt.style.animation = "none"; void bt.offsetWidth; bt.style.animation = "";
+    sfx("belt");
+    $("matchPrompt").textContent = "Which box gets this tag?";
+    const list = shuffle([[n,d], ...fracDistractors(n,d)]);
+    opts.className = "tag-list boxes";
+    opts.innerHTML = list.map(f => `<button class="boxopt" data-n="${f[0]}" data-d="${f[1]}"><span class="label">${fracHTML(f[0],f[1])}</span></button>`).join("");
+    opts.querySelectorAll("button").forEach(b => b.addEventListener("click", () => pickFrac(b)));
+  }
+}
+function pickName(btn){
+  if(M.locked || btn.disabled) return;
+  const [n,d] = M.qs[M.idx];
+  if(btn.dataset.why === "ok"){
+    btn.classList.add("good"); matchCorrect();
+    $("matchStuck").textContent = fracName(n,d);
+    $("matchStuck").classList.add("show");
+  }else{
+    M.firstTry = false; btn.classList.add("bad"); btn.disabled = true; sfx("wrong"); shakeEl(btn);
+    const r = rule(btn.dataset.why, n, d);
+    later(() => {
+      btn.classList.remove("bad"); btn.classList.add("used");
+      openFeedback("matchFb", "matchFbCard",
+        `<h3>Not quite!</h3>
+         <div class="fbfrac">${fracLabHTML(n,d)}</div>${barSVG(n,d)}
+         <div class="rule">${r.txt}</div>`,
+        r.say, "Try again", () => {});
+    }, 450);
+  }
+}
+function pickFrac(btn){
+  if(M.locked || btn.disabled) return;
+  const [n,d] = M.qs[M.idx], cn = +btn.dataset.n, cd = +btn.dataset.d;
+  if(cn === n && cd === d){
+    btn.classList.add("good"); matchCorrect();
+  }else{
+    M.firstTry = false; btn.classList.add("bad"); btn.disabled = true; sfx("wrong"); shakeEl(btn);
+    const kind = (cn === d && cd === n) ? "swap" : (cd !== d ? "den" : "num");
+    const r = rule(kind, n, d);
+    later(() => {
+      btn.classList.remove("bad"); btn.classList.add("used");
+      openFeedback("matchFb", "matchFbCard",
+        `<h3>Not quite!</h3>
+         <div class="chosen">You picked ${fracHTML(cn,cd)} → that says <b>${fracName(cn,cd)}</b>.</div>
+         <div>The tag says <b>${nameHTML(n,d)}</b>:</div>
+         <div class="fbfrac">${fracLabHTML(n,d)}</div>${barSVG(n,d)}
+         <div class="rule">${r.txt}</div>`,
+        `You picked ${fracSay(cn,cd)}. The tag says ${fracSay(n,d)}. ${r.say}`, "Try again", () => {});
+    }, 450);
+  }
+}
+function matchCorrect(){
+  M.locked = true;
+  sfx("stamp"); later(() => sfx("correct"), 120);
+  hop($("matchBot"));
+  M.results[M.idx] = M.firstTry;
+  later(() => { if(M.types[M.idx] === "name") boxOut("matchBoxWrap"); }, 900);
+  later(() => {
+    M.idx++;
+    if(M.idx >= ROUND) finishRound("match", M.qs, M.results);
+    else renderMatch();
+  }, 1350);
+}
+
+/* =========================================================
+   13. WRITE LINE
+       2 tries. After the 2nd wrong try the answer is shown and the child copies it once.
+       Accepted: hyphen or space; "a half"/"a quarter"…; "fourth(s)" for quarter(s); any letter case.
+   ========================================================= */
+const W = { qs:[], idx:0, results:[], tries:0, copy:false, locked:false, typed:"" };
+const MAX_LEN = 26;
+
+function normalise(raw){
+  return raw.toLowerCase().replace(/[-‐‑–—_]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function checkWrite(raw, n, d){
+  const toks = normalise(raw).split(" ").filter(Boolean);
+  const numOpts = [CARD[n]].concat(n === 1 ? ["a"] : []);
+  const denOpts = [denWord(n,d)].concat(d === 4 ? [n === 1 ? "fourth" : "fourths"] : []);
+  if(toks.length !== 2) return { ok:false, rules:["two"], marks:toks.map(()=>false) };
+  const numOK = numOpts.includes(toks[0]), denOK = denOpts.includes(toks[1]);
+  if(numOK && denOK) return { ok:true, marks:[true,true] };
+  const rules = [];
+  if(!numOK) rules.push("num");
+  if(!denOK){
+    const t = toks[1];
+    const sing = d === 4 ? ["quarter","fourth"] : [ORD[d]];
+    const plur = d === 2 ? ["halves","halfs"] : d === 4 ? ["quarters","fourths"] : [ORD[d]+"s"];
+    if(n > 1 && sing.includes(t)) rules.push("addS");
+    else if(n === 1 && plur.includes(t)) rules.push("noS");
+    else if(ALL_ORD.has(t) || CARD.includes(t) || CARD.map(w=>w+"s").includes(t)) rules.push("den");
+    else rules.push("spell");
+  }
+  return { ok:false, rules, marks:[numOK, denOK] };
+}
+
+function buildKeyboard(){
+  const rows = ["qwertyuiop","asdfghjkl","zxcvbnm"];
+  const kbd = $("kbd");
+  kbd.innerHTML = rows.map(r => `<div class="row">${[...r].map(c=>`<button class="key" data-k="${c}">${c}</button>`).join("")}</div>`).join("")
+    + `<div class="row"><button class="key wide" data-k="-">-</button><button class="key space" data-k=" ">space</button><button class="key wide" data-k="back" aria-label="Delete">⌫</button></div>`;
+  kbd.querySelectorAll(".key").forEach(k => k.addEventListener("click", () => typeKey(k.dataset.k)));
+}
+function renderTyped(marks){
+  const el = $("typedTxt");
+  if(!marks){ el.textContent = W.typed; return; }
+  let wi = 0;
+  el.innerHTML = W.typed.split(/([\s\-‐‑–—_]+)/).map(part => {
+    if(!part) return "";
+    if(/^[\s\-‐‑–—_]+$/.test(part)) return part;
+    const ok = marks[wi++] === true;
+    return `<span class="${ok?'w-ok':'w-bad'}">${part.replace(/</g,"&lt;")}</span>`;
+  }).join("");
+}
+function typeKey(k){
+  if(W.locked) return;
+  if(k === "back") W.typed = W.typed.slice(0,-1);
+  else if(W.typed.length < MAX_LEN) W.typed += k;
+  $("typedTag").classList.remove("good","bad");
+  renderTyped(null);
+}
+function startWrite(){
+  W.qs = makeRound(); W.idx = 0; W.results = [];
+  show("write"); renderWrite();
+}
+function renderWrite(){
+  const [n,d] = W.qs[W.idx];
+  W.tries = 0; W.copy = false; W.locked = false; W.typed = "";
+  renderDots("writeDots", W.idx, W.results);
+  $("writeBox").innerHTML = fracHTML(n,d);
+  $("writeStuck").classList.remove("show");
+  boxIn("writeBoxWrap");
+  $("writePrompt").innerHTML = "Write the name on the tag.";
+  $("typedTag").classList.remove("good","bad");
+  renderTyped(null);
+}
+function stamp(){
+  if(W.locked || $("writeFb").classList.contains("open")) return;
+  if(!normalise(W.typed)){ shakeEl($("typedTag")); return; }
+  const [n,d] = W.qs[W.idx];
+  const res = checkWrite(W.typed, n, d);
+  if(res.ok){
+    W.locked = true;
+    $("typedTag").classList.add("good"); renderTyped([true,true]);
+    sfx("stamp"); later(() => sfx("correct"), 120); hop($("writeBot"));
+    $("writeStuck").textContent = fracName(n,d); $("writeStuck").classList.add("show");
+    W.results[W.idx] = (W.tries === 0 && !W.copy);
+    later(() => boxOut("writeBoxWrap"), 900);
+    later(() => { W.idx++; if(W.idx >= ROUND) finishRound("write", W.qs, W.results); else renderWrite(); }, 1350);
+    return;
+  }
+  // wrong answer
+  sfx("wrong"); $("typedTag").classList.add("bad"); renderTyped(res.marks); shakeEl($("typedTag"));
+  if(W.copy) return;                       // copying: just let them fix it
+  W.tries++;
+  W.locked = true;
+  if(W.tries === 1){
+    const rs = res.rules.map(k => rule(k, n, d));
+    later(() => {
+      W.locked = false;
+      openFeedback("writeFb", "writeFbCard",
+        `<h3>Not quite!</h3>
+         <div class="fbfrac">${fracLabHTML(n,d)}</div>${barSVG(n,d)}
+         ${rs.map(r => `<div class="rule">${r.txt}</div>`).join("")}`,
+        rs.map(r => r.say).join(" "), "Try again", () => { W.typed = ""; $("typedTag").classList.remove("bad"); renderTyped(null); });
+    }, 600);
+  }else{
+    later(() => {
+      W.locked = false;
+      openFeedback("writeFb", "writeFbCard",
+        `<h3>Here is the name</h3>
+         <div class="fbfrac">${fracLabHTML(n,d)}</div>${barSVG(n,d)}
+         <div class="say" style="font-size:1.6em">${nameHTML(n,d)}</div>
+         <div class="rule">Now you write it!</div>`,
+        `${fracSay(n,d)}. Now you write it.`, "Copy it", () => {
+          W.copy = true; W.typed = ""; $("typedTag").classList.remove("bad"); renderTyped(null);
+          $("writePrompt").innerHTML = `Copy the name: <span class="copyline">${nameHTML(n,d)}</span>`;
+        });
+    }, 600);
+  }
+}
+$("stampBtn").addEventListener("click", stamp);
+document.addEventListener("keydown", e => {
+  if($("settings").classList.contains("open")) return;
+  const fb = document.querySelector(".screen.active .fbwrap.open");
+  if(fb){ if(e.key === "Enter"){ e.preventDefault(); fb.querySelector(".fbbtn").click(); } return; }
+  if(current !== "write") return;
+  if(/^[a-zA-Z]$/.test(e.key)) typeKey(e.key.toLowerCase());
+  else if(e.key === "-") typeKey("-");
+  else if(e.key === " "){ e.preventDefault(); typeKey(" "); }
+  else if(e.key === "Backspace"){ e.preventDefault(); typeKey("back"); }
+  else if(e.key === "Enter"){ e.preventDefault(); stamp(); }
+});
+
+/* =========================================================
+   14. RESULTS (score = names right on the first try)
+   ========================================================= */
+function finishRound(mode, qs, results){
+  lastPlayed = mode;
+  const score = results.filter(Boolean).length;
+  if(save.best[mode] === null || score > save.best[mode]){ save.best[mode] = score; writeSave(); }
+  $("resTitle").textContent = score === 10 ? "Perfect line!" : score >= 7 ? "Great job!" : "Good try!";
+  $("resScore").textContent = `You named ${score} out of 10 fractions on the first try.`;
+  $("resShelf").innerHTML = qs.map(([n,d],i) =>
+    `<span class="tag minitag ${results[i]?'':'miss'}" style="animation-delay:${i*.07}s">${fracName(n,d)}</span>`).join("");
+  show("results");
+  sfx("fanfare"); hop($("resBot"));
+}
+$("resAgain").addEventListener("click", () => { sfx("click"); lastPlayed === "write" ? startWrite() : startMatch(); });
+$("resHome").addEventListener("click", () => { sfx("click"); show("home"); });
+
+/* =========================================================
+   15. SETTINGS & MUSIC BUTTON
+   ========================================================= */
+const modal = $("settings");
+function renderSettings(){
+  $("swMusic").classList.toggle("on", save.settings.music);
+  $("swSfx").classList.toggle("on", save.settings.sfx);
+  $("btnMusic").classList.toggle("off", !save.settings.music);
+}
+function toggleMusic(){
+  save.settings.music = !save.settings.music; writeSave(); renderSettings();
+  if(save.settings.music) startMusic(); else stopMusic();
+}
+$("btnMusic").addEventListener("click", toggleMusic);
+$("swMusic").addEventListener("click", toggleMusic);
+$("swSfx").addEventListener("click", () => { save.settings.sfx = !save.settings.sfx; writeSave(); renderSettings(); sfx("click"); });
+$("btnSettings").addEventListener("click", () => { sfx("click"); $("resetConfirm").classList.remove("show"); modal.classList.add("open"); });
+$("setClose").addEventListener("click", () => { sfx("click"); modal.classList.remove("open"); });
+modal.addEventListener("click", e => { if(e.target === modal) modal.classList.remove("open"); });
+$("resetBtn").addEventListener("click", () => $("resetConfirm").classList.add("show"));
+$("resetNo").addEventListener("click", () => $("resetConfirm").classList.remove("show"));
+$("resetYes").addEventListener("click", () => {
+  const keep = save.settings; save = defaultSave(); save.settings = keep; writeSave();
+  $("resetConfirm").classList.remove("show");
+  renderHome();
+});
+
+/* =========================================================
+   16. INIT
+   ========================================================= */
+buildKeyboard();
+renderSettings();
+renderHome();
+</script>
+</body>
+</html>
