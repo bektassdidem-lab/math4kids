@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cuckoo Clock Workshop</title>
+<style>
+/* ===== 1. BASE ===== */
+:root{
+  --ink:#3b2417; --paper:#fff6e3; --paper-edge:#e3c795;
+  --wood:#8a5230; --wood-dark:#5f3620;
+  --teal:#0f6f73; --teal-dark:#0a4f53;
+  --red:#b83a26; --red-dark:#852616;
+  --gold:#f3b733; --gold-dark:#b87d10;
+  --plum:#6d3f7d; --plum-dark:#4b2858;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{
+  font-family:ui-rounded,"Arial Rounded MT Bold","Nunito","Trebuchet MS",Verdana,sans-serif;
+  color:var(--ink);background:#7a4829;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px;box-shadow:0 0 0 8px var(--ink)}
+#backdrop{position:fixed;inset:0;width:100%;height:100%}
+#app{position:relative;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+
+/* ===== 2. TOP BAR AND FOOTER ===== */
+#topbar{display:flex;align-items:center;gap:10px;min-height:56px}
+#topbar .space{flex:1}
+.round{width:56px;height:56px;border-radius:50%;background:var(--paper);border:4px solid var(--wood-dark);display:grid;place-items:center;flex:none}
+.round svg{width:28px;height:28px}
+.round:active{transform:translateY(2px)}
+#progress{display:flex;gap:7px;align-items:center;background:var(--wood-dark);padding:9px 14px;border-radius:99px}
+#progress i{width:20px;height:20px;border-radius:50%;background:#94694c;display:grid;place-items:center;font:700 14px/1 sans-serif;color:#fff}
+#progress i.now{background:#fff;outline:3px solid var(--gold)}
+#progress i.done{background:var(--gold)}
+#progress i.yes{background:#2e9e55}#progress i.yes::after{content:"\2713"}
+#progress i.no{background:#e0442c}#progress i.no::after{content:"\2717"}
+footer{text-align:center;color:#ffeccb;font-size:15px;padding-top:4px}
+
+/* ===== 3. SHARED PIECES ===== */
+.screen{height:100%;min-height:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:10px 30px;border-radius:20px;
+  color:#fff;font-size:clamp(20px,2.8vmin,34px);font-weight:700;background:var(--teal);box-shadow:0 6px 0 var(--teal-dark)}
+.btn:active{transform:translateY(5px);box-shadow:0 1px 0 var(--teal-dark)}
+.btn.red{background:var(--red);box-shadow:0 6px 0 var(--red-dark)}
+.btn.red:active{box-shadow:0 1px 0 var(--red-dark)}
+.btn.plain{background:#fff;color:var(--ink);box-shadow:0 6px 0 var(--paper-edge)}
+.card{background:var(--paper);border:5px solid var(--wood-dark);border-radius:26px;padding:clamp(16px,3.2vmin,40px)}
+h1,h2{line-height:1.1;text-wrap:balance}
+h2{font-size:clamp(26px,4.6vmin,54px)}
+p{line-height:1.4;font-size:clamp(18px,2.7vmin,30px)}
+
+/* ===== 4. HOME ===== */
+#home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:3vw;align-items:center;max-width:1500px;margin:auto}
+#home .art{height:100%;min-height:0;display:flex;align-items:flex-end;justify-content:center}
+#home .art .cuckoo{height:88%;align-self:flex-start;min-width:0}
+#home .art .tick{height:56%;margin-left:-6%;min-width:0}
+#home .menu{display:grid;gap:clamp(12px,2.2vmin,22px)}
+#home h1{color:#fff3d6;font-size:clamp(34px,7.4vmin,88px);text-shadow:0 4px 0 #3f2212}
+.big{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px;text-align:left;border-radius:24px;color:#fff;
+  padding:clamp(10px,1.8vmin,20px) 22px;font-size:clamp(24px,4.2vmin,48px);font-weight:700;background:var(--c);box-shadow:0 7px 0 var(--d)}
+.big:active{transform:translateY(6px);box-shadow:0 1px 0 var(--d)}
+.big svg{width:clamp(44px,7.4vmin,80px);height:auto;display:block}
+.big small{display:block;font-size:clamp(16px,2.2vmin,25px);font-weight:400;margin-top:2px}
+
+/* ===== 5. PLAY SCREENS (Learn, Set It, Read It) ===== */
+.play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3vw;align-items:center;max-width:1500px;margin:auto}
+.play .stage{height:100%;min-height:0;display:grid;place-items:center}
+.play .stage svg{width:100%;height:100%;min-height:0}
+.say{font-size:clamp(20px,3vmin,34px);margin-bottom:.35em}
+.words{font-size:clamp(34px,6.4vmin,76px);font-weight:700;line-height:1.08;color:var(--red-dark);text-wrap:balance}
+.actions{display:flex;flex-wrap:wrap;gap:16px;margin-top:clamp(16px,3.4vmin,38px)}
+.options{display:grid;gap:clamp(10px,1.8vmin,18px);margin-top:clamp(12px,2.4vmin,26px)}
+.option{min-height:60px;padding:clamp(8px,1.7vmin,18px) 22px;text-align:left;border-radius:18px;background:#fff;border:4px solid var(--paper-edge);
+  font-size:clamp(21px,3.4vmin,40px);font-weight:700}
+@media(hover:hover){.option:enabled:hover{border-color:var(--teal)}}
+.option:enabled:active{background:#dff1ee;border-color:var(--teal)}
+
+.tick{overflow:visible}
+/* clock that can be moved */
+.live{touch-action:none;cursor:grab}
+.live.moving{cursor:grabbing}
+.live:focus{outline:none}
+.live:focus-visible circle.rim{stroke:#fff}
+.hourHand path,.minuteHand path{stroke:transparent;stroke-width:7;stroke-linejoin:round;paint-order:stroke}
+.moving.hour .hourHand path,.moving.minute .minuteHand path{stroke:#f3b733}
+.bird{transform-origin:200px 130px;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}
+.cuckoo.happy .bird{transform:translateY(-4px) scale(1.75)}
+/* Learn */
+.head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+#learnText{font-size:clamp(18px,3.3vmin,38px);margin-top:.6em;min-height:5.6em}
+#learnText .now{display:block;font-size:clamp(28px,5vmin,60px);font-weight:700;line-height:1.1;color:var(--red-dark);margin-top:.3em}
+/* PAST and TO halves: hidden until Learn or a hint needs them */
+.side{display:none}
+.cuckoo.sides .side{display:inline}
+/* the child's clock next to the right one */
+.stage .pair{display:grid;align-content:center;grid-template-columns:1fr 1fr;gap:3%;width:100%;max-height:100%;height:auto;min-height:0}
+.pair figure{display:flex;flex-direction:column;min-height:0;min-width:0;justify-content:flex-start}
+.pair svg{flex:0 1 auto!important;height:auto!important;max-height:calc(100% - 5.6em)}
+.pair figcaption{background:var(--paper);border:4px solid var(--red);border-radius:16px;padding:8px 6px;text-align:center;font-size:clamp(15px,2.5vmin,28px);font-weight:700;line-height:1.2}
+.pair figcaption small{display:block;font-size:.85em;font-weight:400}
+.pair .ok figcaption{border-color:#1d6b3a}
+/* best stars on the home buttons */
+.best{display:flex;gap:6px}.big .best{grid-column:2;margin-top:4px}.big:has(.best)>svg{grid-row:1/3}.big .best svg{width:clamp(24px,4.4vmin,48px)}
+.big:has(.best){column-gap:18px;row-gap:0}
+/* answers */
+.note{font-weight:700;min-height:2.8em;margin-top:.7em}
+.note.good{color:#1d6b3a}.note.bad{color:var(--red-dark)}
+.ask{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:72px}
+.ask h2.good{color:#1d6b3a}.ask h2.bad{color:var(--red-dark)}
+.ask h2.good,.ask h2.bad{font-size:clamp(20px,3.3vmin,38px)}
+.ask .btn{flex:none}
+.option{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.option:disabled{cursor:default;color:var(--ink)}
+.option.right{background:#d5efd9;border-color:#1d6b3a}.option.right::after{content:"\2713";color:#1d6b3a}
+.option.wrong{background:#fbe0d8;border-color:var(--red)}.option.wrong::after{content:"\2717";color:var(--red)}
+.btn:disabled{background:#a08b78;box-shadow:0 6px 0 #77614f;cursor:default;transform:none}
+
+/* ===== 6. RESULT ===== */
+#result{display:grid;place-items:center}
+#result .card{display:grid;grid-template-columns:auto 1fr;gap:4vmin;align-items:center;max-width:1000px}
+#result .prize{height:min(56vh,460px)}
+#result .prize svg{height:100%;width:auto;display:block}
+.stars{display:flex;gap:8px;margin-bottom:14px}
+.stars svg{width:clamp(48px,9vmin,92px)}
+
+/* ===== 7. MY CLOCKS ===== */
+#clocks{display:flex;flex-direction:column;gap:12px;max-width:1300px;margin:auto}
+#clocks h2{color:#fff3d6;text-shadow:0 3px 0 #3f2212}
+#clocks .title{display:flex;align-items:center;gap:16px}
+#clockCount{background:var(--gold);color:var(--ink);font-weight:700;font-size:clamp(18px,2.8vmin,32px);padding:4px 18px;border-radius:99px}
+#clocks .card{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:clamp(10px,2vmin,22px)}
+#how{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex:none}
+#how p{font-weight:700}
+#how span{display:flex;gap:12px;flex:none}
+#shelf{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;flex:1;min-height:0;grid-auto-rows:minmax(0,1fr)}
+#shelf div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:0;font-weight:700;font-size:clamp(15px,2vmin,22px)}
+#shelf svg{flex:1;min-height:0;width:100%}
+#shelf div{border:4px solid transparent;border-radius:18px;padding:4px}
+#shelf .locked svg{filter:grayscale(.75);opacity:.3}
+#shelf .locked .pend,#shelf .next .pend{animation:none}
+#shelf .next{border:4px dashed var(--red);background:#fff}
+#shelf .next svg{opacity:.75}
+#shelf .next span{background:var(--red);color:#fff;border-radius:99px;padding:2px 14px}
+
+/* ===== 8. SETTINGS ===== */
+#settings{position:fixed;inset:0;background:rgba(40,20,8,.68);display:grid;place-items:center;padding:16px;z-index:5}
+#settings .card{width:min(560px,100%);display:grid;gap:18px;max-height:100%;overflow:auto}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:24px;font-weight:700;min-height:56px;width:100%;text-align:left}
+.switch{width:84px;height:46px;border-radius:99px;background:#a08b78;position:relative;flex:none;transition:background .15s}
+.switch::after{content:"";position:absolute;width:36px;height:36px;border-radius:50%;background:#fff;top:5px;left:5px;transition:left .15s}
+[aria-checked=true] .switch{background:var(--teal)}
+[aria-checked=true] .switch::after{left:43px}
+
+/* ===== 9. MOTION ===== */
+.pend{transform-origin:200px 425px;animation:swing 2s ease-in-out infinite alternate}
+@keyframes swing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.tail{transform-origin:145px 278px;animation:tail 2.6s ease-in-out infinite alternate}
+@keyframes tail{from{transform:rotate(-3deg)}to{transform:rotate(5deg)}}
+.tool{transform-origin:62px 192px;animation:tool 1.3s ease-in-out infinite alternate}
+@keyframes tool{from{transform:rotate(-4deg)}to{transform:rotate(7deg)}}
+.eyes{transform-origin:106px 104px;animation:blink 4.5s infinite}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.1)}}
+#homeArt .bird{animation:peek 6s ease-in-out infinite}
+@keyframes peek{0%,70%,100%{transform:none}76%,92%{transform:translateY(-4px) scale(1.6)}}
+.enter{animation:enter .32s ease-out}
+@keyframes enter{from{transform:translateY(16px);opacity:0}}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-9px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+.stars.pop svg{animation:pop .5s cubic-bezier(.3,1.7,.5,1) backwards}
+.stars.pop svg:nth-child(2){animation-delay:.38s}.stars.pop svg:nth-child(3){animation-delay:.76s}
+@keyframes pop{from{transform:scale(0) rotate(-50deg)}}
+#confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:4}
+#confetti i{position:absolute;top:-24px;width:12px;height:18px;border-radius:3px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(calc(100vh + 50px)) rotate(var(--turn))}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#confetti{display:none}}
+
+/* ===== 10. PORTRAIT AND SMALL SCREENS ===== */
+@media(orientation:portrait){
+  #home{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:14px;max-width:720px}
+  .play{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px;max-width:760px}
+  .play .card{align-self:end}
+  #result .card{grid-template-columns:1fr;justify-items:center;text-align:center}
+  #result .prize{height:32vh}
+  #result .stars,#result .actions{justify-content:center}
+  #shelf{grid-template-columns:repeat(3,1fr)}
+  #how{flex-wrap:wrap}
+  #shelf{flex:1 0 auto;grid-auto-rows:minmax(92px,1fr)}
+}
+@media(max-width:500px){
+  .round{width:50px;height:50px}
+  #progress{gap:3px;padding:8px 9px}#progress i{width:11px;height:11px;font-size:9px}#progress i.now{outline-width:2px}
+  .btn{padding:10px 22px}
+}
+@media(orientation:landscape) and (max-height:480px){
+  #topbar{min-height:46px}.round{width:46px;height:46px}
+  .big{font-size:21px;padding:6px 16px;grid-template-columns:auto 1fr auto}.big svg{width:34px}.big .best{grid-column:3;margin:0}.big:has(.best)>svg{grid-row:auto}.big .best svg{width:24px}.pair svg{max-height:calc(100% - 4.4em)}.pair figcaption{padding:3px}.big small{display:none}
+  #learnText{margin-top:.2em;min-height:4.2em}
+  .option{min-height:46px;padding:5px 16px;font-size:19px}.options{gap:7px;margin-top:6px}
+  .card{padding:10px 16px}.say{margin:0}.ask{min-height:50px}.ask .btn{min-height:44px;padding:4px 20px}.note{margin-top:.3em;min-height:1.4em}.actions{margin-top:8px}
+}
+/* small phones, upright */
+@media(orientation:portrait) and (max-height:760px){
+  .card{padding:12px 14px;border-radius:20px}
+  .btn{min-height:48px;padding:6px 20px}.ask{min-height:52px}.ask .btn{padding:4px 16px}
+  .option{min-height:44px;padding:6px 16px;font-size:19px;border-width:3px}.options{gap:7px;margin-top:6px}
+  .ask h2.good,.ask h2.bad{font-size:18px}
+  .actions{margin-top:10px;gap:10px}.note{margin-top:.3em}.words{font-size:30px}
+  .big{padding:7px 16px;font-size:22px}#home .menu{gap:11px}
+  #learnText{font-size:17px}
+  #result .prize{height:26vh}
+}
+@media(max-width:350px){
+  #topbar{gap:6px;min-height:46px}.round{width:42px;height:42px;border-width:3px}.round svg{width:22px;height:22px}
+  #progress{padding:7px}#progress i{width:8px;height:8px;font-size:7px}
+  .words{font-size:26px}.option{font-size:17px}.btn{font-size:18px;padding:6px 16px}p,.say{font-size:16px}
+}
+/* small phones, sideways */
+@media(orientation:landscape) and (max-height:480px){
+  .btn{min-height:44px;padding:5px 20px}#settings .card{gap:8px}#settings .row{min-height:44px;font-size:20px}
+  #shelf{gap:4px}#shelf div{border-width:2px;padding:0;gap:0;font-size:13px}#how p{font-size:16px}#clocks{gap:4px}#clocks h2{font-size:22px}#clockCount{font-size:15px;padding:2px 12px}#clocks .card{gap:4px}
+  #home .menu{gap:9px}#home h1{font-size:28px}
+}
+@media(orientation:landscape) and (max-height:380px){
+  #topbar{min-height:42px}.round{width:42px;height:42px}
+  .option{min-height:44px;font-size:18px}.options{gap:5px}
+  .ask h2.good,.ask h2.bad{font-size:17px}footer{font-size:12px;padding:0}
+  .card{padding:7px 14px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== WORKSHOP BACKGROUND ===== -->
+<svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <pattern id="planks" width="200" height="900" patternUnits="userSpaceOnUse">
+      <rect width="200" height="900" fill="#8f5733"/>
+      <rect x="100" width="100" height="900" fill="#87502e"/>
+      <path d="M0 0V900M100 0V900" stroke="#6b3d22" stroke-width="5"/>
+      <path d="M35 90q14 60 0 130M150 420q-14 70 4 150M60 610q10 40 0 90" stroke="#7a4728" stroke-width="4" fill="none"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="url(#planks)"/>
+  <!-- tool rail -->
+  <g opacity=".55">
+    <rect x="0" y="86" width="1600" height="16" fill="#5f3620"/>
+    <g fill="#5f3620">
+      <path d="M150 100v90h-26v34h66v-34h-26v-90z"/>
+      <path d="M1440 100h14v110l12 12v26h-38v-26l12-12z"/>
+      <path d="M1340 100h10l4 120-9 16-9-16z"/>
+      <path d="M260 100h10v78a28 28 0 1 1-10 0z"/>
+    </g>
+  </g>
+  <!-- bench -->
+  <rect y="770" width="1600" height="130" fill="#5b331d"/>
+  <rect y="762" width="1600" height="26" fill="#b97a48"/>
+  <rect y="784" width="1600" height="6" fill="#452412"/>
+</svg>
+
+<div id="app">
+  <header id="topbar">
+    <button class="round" id="btnHome" aria-label="Home"><svg viewBox="0 0 24 24" fill="#3b2417"><path d="M12 2 1.5 11.5H5V21h5v-6h4v6h5v-9.500h3.500z"/></svg></button>
+    <div id="progress" role="img"></div>
+    <span class="space"></span>
+    <button class="round" id="btnMusic"></button>
+    <button class="round" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="#3b2417" stroke-width="3" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/><g fill="#fff6e3"><circle cx="8" cy="6" r="2.200"/><circle cx="16" cy="12" r="2.200"/><circle cx="10" cy="18" r="2.200"/></g></svg></button>
+  </header>
+
+  <main style="min-height:0">
+    <!-- HOME -->
+    <section class="screen" id="home">
+      <div class="art" id="homeArt"></div>
+      <div class="menu">
+        <h1>Cuckoo Clock Workshop</h1>
+        <button class="big" data-go="learn" style="--c:var(--plum);--d:var(--plum-dark)"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"><path d="M30 15C22 8 12 8 5 10v38c7-2 17-2 25 5 8-7 18-7 25-5V10c-7-2-17-2-25 5zv38"/></svg><span>Learn<small>See how it works</small></span></button>
+        <button class="big" data-go="set" style="--c:var(--red);--d:var(--red-dark)"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M30 30V13M30 30l11 8"/><path d="M52 21A24 24 0 1 0 54 32"/><path d="M54 9v13H41"/></svg><span>Set It<small>Move the hands</small></span><span class="best" id="best_set"></span></button>
+        <button class="big" data-go="read" style="--c:var(--teal);--d:var(--teal-dark)"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="30" cy="30" r="24"/><path d="m19 31 8 8 15-17"/></svg><span>Read It<small>Choose the words</small></span><span class="best" id="best_read"></span></button>
+        <button class="btn plain" data-go="clocks" id="homeClocks">My Clocks</button>
+      </div>
+    </section>
+
+    <!-- LEARN -->
+    <section class="screen play" id="learn" hidden>
+      <div class="stage" id="learnClock"></div>
+      <div class="card"><div class="head"><h2 id="learnTitle"></h2><button class="round" id="btnSpeak" aria-label="Read it to me"><svg viewBox="0 0 24 24" fill="#3b2417"><path d="M2 8.500v7h4.500L13 21V3L6.500 8.500z"/><path d="M16 8.500q3 3.500 0 7M18.500 5.500q6 6.500 0 13" fill="none" stroke="#3b2417" stroke-width="2.400" stroke-linecap="round"/></svg></button></div><p id="learnText"></p>
+        <div class="actions"><button class="btn plain" id="learnBack">Back</button><button class="btn" id="learnNext">Next</button></div></div>
+    </section>
+
+    <!-- SET IT -->
+    <section class="screen play" id="set" hidden>
+      <div class="stage" id="setClock"></div>
+      <div class="card"><p class="say">Set me to</p><div class="words" id="setWords"></div><p class="note" id="setNote" aria-live="polite"></p>
+        <div class="actions"><button class="btn red" id="btnCheck">Check</button></div></div>
+    </section>
+
+    <!-- READ IT -->
+    <section class="screen play" id="read" hidden>
+      <div class="stage" id="readClock"></div>
+      <div class="card"><div class="ask"><h2 id="readNote" aria-live="polite"></h2><button class="btn" id="readNext" hidden>Next</button></div><div class="options" id="options"></div></div>
+    </section>
+
+    <!-- RESULT -->
+    <section class="screen" id="result" hidden>
+      <div class="card"><div class="prize" id="prize"></div>
+        <div><div class="stars" id="stars"></div><h2 id="resultTitle"></h2><p id="prizeText" style="margin-top:.4em"></p>
+          <div class="actions"><button class="btn" id="btnAgain">Play Again</button><button class="btn plain" data-go="home">Home</button></div></div></div>
+    </section>
+
+    <!-- MY CLOCKS -->
+    <section class="screen" id="clocks" hidden>
+      <div class="title"><h2>My Clocks</h2><span id="clockCount"></span></div>
+      <div class="card"><div id="how"><p id="howText"></p><span><button class="btn red" data-go="set">Set It</button><button class="btn" data-go="read">Read It</button></span></div><div id="shelf"></div></div>
+    </section>
+  </main>
+  <footer>Didem İnce</footer>
+</div>
+
+<div id="confetti" aria-hidden="true"></div>
+
+<!-- SETTINGS -->
+<div id="settings" role="dialog" aria-modal="true" aria-label="Settings" hidden>
+  <div class="card">
+    <h2>Settings</h2>
+    <button class="row" role="switch" id="swMusic">Music<span class="switch"></span></button>
+    <button class="row" role="switch" id="swSound">Sound effects<span class="switch"></span></button>
+    <div id="resetAsk"><button class="btn plain" id="btnReset">Reset my progress</button></div>
+    <div id="resetSure" hidden><p>Your stars and clocks will be gone. Are you sure?</p>
+      <div class="actions"><button class="btn red" id="btnResetYes">Yes, reset</button><button class="btn plain" id="btnResetNo">No, keep them</button></div></div>
+    <button class="btn" id="btnClose">Done</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ===== 1. SAVED DATA ===== */
+const SAVE_KEY = "cuckoo_clock_workshop_v1";
+const fresh = () => ({ music:true, sound:true, clocks:0, stars:{ set:0, read:0 }, recent:[] });
+let save = fresh();
+try { save = Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch(e) {}
+if (!Array.isArray(save.recent)) save.recent = [];
+save.stars = Object.assign({ set:0, read:0 }, save.stars);
+save.clocks = Math.max(0, Math.min(12, Math.floor(save.clocks) || 0));
+function store(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e) {} }
+
+/* ===== 2. CLOCK DESIGNS (cosmetic) ===== */
+const DESIGNS = [
+  { name:"Maple",   roof:"#b83a26", body:"#c98a4f", trim:"#5f3620", bird:"#2f8fc4" },
+  { name:"Forest",  roof:"#2f6b45", body:"#d9b37a", trim:"#4a3520", bird:"#d8452e" },
+  { name:"Berry",   roof:"#8a2b5a", body:"#e7a9b4", trim:"#5b1f3f", bird:"#f3b733" },
+  { name:"Sea",     roof:"#17607f", body:"#8cc7cf", trim:"#123f55", bird:"#ef7a3a" },
+  { name:"Honey",   roof:"#c47a10", body:"#f6d47c", trim:"#6b410c", bird:"#0f6f73" },
+  { name:"Snow",    roof:"#5b86a8", body:"#e6eef3", trim:"#385468", bird:"#b83a26" },
+  { name:"Night",   roof:"#2b2d5b", body:"#6d72ab", trim:"#1b1c3b", bird:"#f3b733" },
+  { name:"Mint",    roof:"#1f8a70", body:"#bfe6cf", trim:"#14523f", bird:"#8a2b5a" },
+  { name:"Cocoa",   roof:"#4b2a1a", body:"#a8714a", trim:"#2f190f", bird:"#8cc7cf" },
+  { name:"Peach",   roof:"#d9623f", body:"#fbcba4", trim:"#7d3019", bird:"#2f6b45" },
+  { name:"Violet",  roof:"#6d3f7d", body:"#cdb3dc", trim:"#432450", bird:"#ef7a3a" },
+  { name:"Golden",  roof:"#b87d10", body:"#ffe08a", trim:"#7a4d06", bird:"#b83a26" }
+];
+
+/* ===== 3. DRAWING ===== */
+// One cuckoo clock. The hour hand leans forward with the minutes, like a real clock.
+// show.sides colours the PAST and TO halves, show.minutes adds the 5-minute counts.
+function clockSVG(h, m, design = 0, show = {}){
+  const d = DESIGNS[design], cx = 200, cy = 282;
+  let marks = "", nums = "";
+  for (let i = 0; i < 60; i++) {
+    const five = i % 5 === 0;
+    marks += `<line x1="200" y1="${cy-132}" x2="200" y2="${cy-(five?120:126)}" stroke="#3b2417" stroke-width="${five?5:2}" transform="rotate(${i*6} ${cx} ${cy})"/>`;
+  }
+  for (let n = 1; n <= 12; n++) {
+    const a = n * Math.PI / 6;
+    nums += `<text x="${(cx+100*Math.sin(a)).toFixed(1)}" y="${(cy-100*Math.cos(a)+10).toFixed(1)}">${n}</text>`;
+  }
+  let counts = "";
+  const sides = `<g class="side"><path d="M200 142a140 140 0 0 1 0 280z" fill="#ffdf94"/><path d="M200 142a140 140 0 0 0 0 280z" fill="#dcc6ea"/><circle cx="200" cy="282" r="140" fill="none" stroke="${d.trim}" stroke-width="9"/></g>`;
+  const tag = (x, fill, ink, word) => `<rect x="${x-39}" y="391" width="78" height="38" rx="19" fill="${fill}" stroke="${ink}" stroke-width="4"/><text x="${x}" y="418" fill="${ink}">${word}</text>`;
+  const tags = `<g class="side" font-size="22" font-weight="700" text-anchor="middle">${tag(318,"#ffdf94","#6b410c","PAST")}${tag(82,"#dcc6ea","#4b2858","TO")}</g>`;
+  if (show.minutes) for (let i = 1; i < 12; i++) {
+    const a = i*Math.PI/6, x = (cx+139*Math.sin(a)).toFixed(1), y = cy-139*Math.cos(a), on = i*5 <= m;
+    counts += `<circle cx="${x}" cy="${y.toFixed(1)}" r="16" fill="${on?"#0f6f73":"#fff"}" stroke="#0f6f73" stroke-width="3"/><text x="${x}" y="${(y+6).toFixed(1)}" fill="${on?"#fff":"#0a4f53"}">${i*5}</text>`;
+  }
+  return `<svg class="cuckoo${show.sides?" sides":""}" viewBox="0 0 400 540" aria-hidden="true">
+    <g class="pend"><rect x="196" y="425" width="8" height="70" fill="${d.trim}"/><circle cx="200" cy="506" r="25" fill="#f3b733" stroke="#b87d10" stroke-width="6"/></g>
+    <rect x="42" y="130" width="316" height="306" rx="14" fill="${d.body}" stroke="${d.trim}" stroke-width="8"/>
+    <path d="M42 422h316v14a14 14 0 0 1-14 14H56a14 14 0 0 1-14-14z" fill="${d.trim}"/>
+    <path d="M200 14 388 152l-20 26L200 60 32 178l-20-26z" fill="${d.roof}" stroke="${d.trim}" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M200 60 350 165H50z" fill="${d.body}"/>
+    <path d="M168 138v-26a32 32 0 0 1 64 0v26z" fill="#3b1f10" stroke="${d.trim}" stroke-width="7"/>
+    <g class="bird"><ellipse cx="200" cy="122" rx="19" ry="17" fill="${d.bird}"/><circle cx="193" cy="116" r="3.500" fill="#fff"/><circle cx="207" cy="116" r="3.500" fill="#fff"/><circle cx="193.500" cy="116.500" r="1.800"/><circle cx="206.500" cy="116.500" r="1.800"/><path d="m194 122 6 10 6-10z" fill="#ffc23d"/></g>
+    <circle class="rim" cx="${cx}" cy="${cy}" r="140" fill="#fffaf0" stroke="${d.trim}" stroke-width="9"/>
+    ${sides}
+    ${marks}
+    <g font-size="29" font-weight="700" fill="#3b2417" text-anchor="middle">${nums}</g>
+    <g class="hourHand" transform="rotate(${(h%12)*30+m/2} ${cx} ${cy})"><path d="M${cx-8} ${cy+14}h16v-48h9l-17-24-17 24h9z" fill="#b83a26"/></g>
+    <g class="minuteHand" transform="rotate(${m*6} ${cx} ${cy})"><path d="M${cx-4.5} ${cy+20}h9l-2-105h-5z" fill="#0f6f73"/></g>
+    <circle cx="${cx}" cy="${cy}" r="11" fill="#3b2417"/>
+    ${tags}<g font-size="16" font-weight="700" text-anchor="middle">${counts}</g>
+  </svg>`;
+}
+
+// Tick the squirrel
+const TICK = `<svg class="tick" viewBox="0 0 250 300" aria-hidden="true">
+  <g class="tail"><path d="M140 278C262 288 262 96 196 84c-46-8-58 50-22 60 26 8 18 62-40 74z" fill="#a8501f"/>
+  <path d="M160 254C230 246 232 124 196 110c-18-6-24 14-8 20 34 14 20 78-34 96z" fill="#d98a4a"/></g>
+  <ellipse cx="78" cy="284" rx="30" ry="13" fill="#a8501f"/><ellipse cx="136" cy="284" rx="30" ry="13" fill="#a8501f"/>
+  <ellipse cx="107" cy="218" rx="52" ry="64" fill="#c9682b"/>
+  <path d="M74 176h66l14 88q-47 22-94 0z" fill="#0f6f73"/><path d="M84 178q-8-14-2-22M130 178q8-14 2-22" stroke="#0a4f53" stroke-width="7" fill="none"/>
+  <path d="M84 222h46v24q-23 12-46 0z" fill="#0a4f53"/><path d="M96 222v-14M108 222v-18" stroke="#f3b733" stroke-width="6" stroke-linecap="round"/>
+  <path d="M62 98 54 40q30 6 40 32zM150 98l8-58q-30 6-40 32z" fill="#c9682b"/><path d="m67 78-4-22q12 6 18 18zM145 78l4-22q-12 6-18 18z" fill="#f2c79a"/>
+  <ellipse cx="106" cy="112" rx="58" ry="48" fill="#c9682b"/>
+  <ellipse cx="106" cy="131" rx="35" ry="25" fill="#f9dfbd"/>
+  <g class="eyes"><circle cx="82" cy="104" r="10" fill="#2a170d"/><circle cx="130" cy="104" r="10" fill="#2a170d"/><circle cx="85" cy="100" r="3.500" fill="#fff"/><circle cx="133" cy="100" r="3.500" fill="#fff"/></g>
+  <ellipse cx="106" cy="119" rx="8" ry="6" fill="#4b2413"/><path d="M106 125v7m-14 0q14 12 28 0" stroke="#4b2413" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M100 138h12v11h-12z" fill="#fff" stroke="#4b2413" stroke-width="2"/>
+  <g class="tool"><path d="M60 192q-34-8-36-44" stroke="#c9682b" stroke-width="19" fill="none" stroke-linecap="round"/>
+  <g transform="rotate(-14 22 130)"><path d="M17 160V98a17 17 0 0 1-4-30v18h18V68a17 17 0 0 1-4 30v62z" fill="#c4cbd0" stroke="#6f7a82" stroke-width="3"/></g>
+  <circle cx="24" cy="146" r="12" fill="#c9682b"/></g>
+  <path d="M152 194q26 14 6 38" stroke="#c9682b" stroke-width="19" fill="none" stroke-linecap="round"/>
+</svg>`;
+const STAR = on => `<svg viewBox="0 0 60 58" aria-hidden="true"><path d="m30 3 8 18 19 2-14 13 4 19-17-10-17 10 4-19L3 23l19-2z" fill="${on?"#f3b733":"#e3d3b4"}" stroke="${on?"#b87d10":"#c5b08a"}" stroke-width="4" stroke-linejoin="round"/></svg>`;
+
+/* ===== 4. TIME WORDS AND QUESTIONS =====
+   t = minutes after 12:00 (0-719), always a multiple of 5. */
+const HOURS = ["twelve","one","two","three","four","five","six","seven","eight","nine","ten","eleven"];
+const MINUTES = { 5:"five", 10:"ten", 15:"quarter", 20:"twenty", 25:"twenty-five" };
+const mod = (n, k) => ((n % k) + k) % k;
+const hour = h => HOURS[mod(h, 12)];
+const digital = t => `${Math.floor(t/60) || 12}:${String(t%60).padStart(2,"0")}`;
+
+function timeWords(t){
+  const h = Math.floor(t/60), m = t % 60;
+  if (m === 0)  return `${hour(h)} o'clock`;
+  if (m === 30) return `half past ${hour(h)}`;
+  return m < 30 ? `${MINUTES[m]} past ${hour(h)}` : `${MINUTES[60-m]} to ${hour(h+1)}`;
+}
+// Wrong choices: the same minutes with past and to swapped, and the hour next door.
+function wrongWords(t){
+  const h = Math.floor(t/60), m = t % 60;
+  if (m === 0)  return [timeWords(mod(t-60,720)), timeWords(mod(t+60,720)), timeWords(t+30)];
+  if (m === 30) return [timeWords(mod(t-60,720)), timeWords(mod(t+60,720)), timeWords(t+5)];
+  const past = m < 30, w = MINUTES[past ? m : 60-m], named = past ? h : h+1, other = past ? h+1 : h;
+  return [`${w} ${past?"to":"past"} ${hour(named)}`, `${w} past ${hour(other)}`, `${w} to ${hour(other)}`];
+}
+function shuffle(list){
+  const a = list.slice();
+  for (let i = a.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; }
+  return a;
+}
+
+// One round: 10 questions, easy to hard. Order is mixed inside each group so past/to cannot be guessed.
+const ROUND = [
+  [[0], [30]],
+  [[15], [15], [45], [45]],
+  [[5,10,20,25], [5,10,20,25], [35,40,50,55], [35,40,50,55]]
+];
+const MEMORY = 40;                                                       // times that must not come back soon
+let questions = [];
+function newRound(){
+  const times = [];
+  ROUND.forEach(group => shuffle(group).forEach(minutes => {
+    let pool = [];
+    for (let h = 0; h < 12; h++) minutes.forEach(m => pool.push(h*60+m));
+    const prefer = test => { const p = pool.filter(test); if (p.length) pool = p; };
+    prefer(t => !times.includes(t));
+    prefer(t => !save.recent.includes(t));
+    prefer(t => !times.some(u => Math.floor(u/60) === Math.floor(t/60)));   // a new hour each time
+    prefer(t => !times.some(u => u%60 === t%60) || minutes.length === 1);    // new minutes when possible
+    times.push(pool[Math.floor(Math.random()*pool.length)]);
+  }));
+  save.recent = save.recent.concat(times).slice(-MEMORY);
+  store();
+  questions = times.map(t => ({ t, words:timeWords(t), options:shuffle([timeWords(t), ...wrongWords(t)]) }));
+}
+
+/* ===== 4a. LEARN PAGES ===== */
+const LESSONS = [
+  { t:180, title:"Two hands", text:"The red hand is the hour hand. The green hand is the minute hand. This is <b>three o'clock</b>." },
+  { t:550, title:"Count in fives", show:{minutes:true}, text:"From one number to the next is 5 minutes. The minute hand is on 2, so count 5, 10. This is <b>ten past nine</b>." },
+  { t:270, title:"Half past", text:"The minute hand is on 6. It is halfway round. The hour hand is halfway between 4 and 5. This is <b>half past four</b>." },
+  { t:140, title:"Past or to?", show:{sides:true}, text:"Look at the minute hand. On the right side we say <b>past</b>. On the left side we say <b>to</b>. This is <b>twenty past two</b>." },
+  { t:255, title:"Quarter past", show:{sides:true}, text:"The minute hand is on 3. It is 15 minutes after four o'clock. This is <b>quarter past four</b>." },
+  { t:285, title:"Quarter to", show:{sides:true}, text:"The minute hand is on 9. In 15 minutes it will be five o'clock. We name the next hour. This is <b>quarter to five</b>." },
+  { t:0,   title:"You try", show:{sides:true}, live:true, text:"Drag the hands and read the time." }
+];
+// Reading aloud (Learn only)
+const canSpeak = "speechSynthesis" in window;
+function hush(){ if (canSpeak) speechSynthesis.cancel(); duck(false); }
+function speak(text){
+  if (!canSpeak) return;
+  hush();
+  const u = new SpeechSynthesisUtterance(text), voices = speechSynthesis.getVoices();
+  u.lang = "en-GB"; u.rate = .85;
+  const v = voices.find(v => /^en[-_]GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+  if (v) u.voice = v;
+  u.onend = u.onerror = () => duck(false);
+  duck(true); speechSynthesis.speak(u);
+}
+
+/* ===== 4b. MOVING THE HANDS =====
+   time = minutes after 12:00 (0-719), always a multiple of 5.
+   The minute hand jumps in 5-minute steps and carries the hour hand with it. */
+const dial = { svg:null, time:0, locked:true, hand:null, onmove:null };
+
+function setTime(t){
+  dial.time = mod(t, 720);
+  const turn = (cls, deg) => dial.svg.querySelector(cls).setAttribute("transform", `rotate(${deg} 200 282)`);
+  turn(".hourHand", dial.time/2); turn(".minuteHand", dial.time%60*6);
+  dial.svg.setAttribute("aria-valuenow", dial.time);
+  dial.svg.setAttribute("aria-valuetext", digital(dial.time));
+}
+function moved(t){ if (mod(t,720) !== dial.time) { setTime(t); sfx.tick(); dial.onmove(); } }
+
+// Pointer position measured from the middle of the clock
+function polar(e){
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(dial.svg.getScreenCTM().inverse());
+  const x = p.x-200, y = p.y-282;
+  return { x, y, r:Math.hypot(x,y), deg:mod(Math.atan2(x,-y)*180/Math.PI, 360) };
+}
+// Distance from the finger to a hand
+function gap(p, deg, len){
+  const a = deg*Math.PI/180, ux = Math.sin(a), uy = -Math.cos(a), k = Math.max(0, Math.min(len, p.x*ux+p.y*uy));
+  return Math.hypot(p.x-k*ux, p.y-k*uy);
+}
+function pickHand(p){
+  if (p.r > 150) return null;
+  const hour = gap(p, dial.time/2, 62), minute = gap(p, dial.time%60*6, 135);
+  if (Math.min(hour, minute) > 42) return null;
+  if (Math.abs(hour-minute) < 12) return p.r > 60 ? "minute" : "hour";   // hands on top of each other
+  return hour < minute ? "hour" : "minute";
+}
+function makeLive(box, start, onmove){
+  const svg = dial.svg = box.querySelector("svg");
+  dial.locked = false; dial.hand = null; dial.onmove = onmove;
+  svg.classList.add("live");
+  svg.removeAttribute("aria-hidden");
+  Object.entries({ tabindex:0, role:"slider", "aria-label":"Clock hands", "aria-valuemin":0, "aria-valuemax":719 }).forEach(([k,v]) => svg.setAttribute(k, v));
+  setTime(start);
+  svg.onpointerdown = e => {
+    if (dial.locked || dial.hand) return;
+    const hand = pickHand(polar(e));
+    if (!hand) return;
+    dial.hand = hand; dial.pointer = e.pointerId;
+    svg.setPointerCapture(e.pointerId);
+    svg.classList.add("moving", hand);
+  };
+  svg.onpointermove = e => {
+    if (!dial.hand || e.pointerId !== dial.pointer) return;
+    const p = polar(e), min = dial.time % 60;
+    if (p.r < 14) return;                                                // too close to the middle to aim
+    if (dial.hand === "minute") {
+      const next = Math.round(p.deg/30) % 12 * 5;
+      moved(dial.time + mod(next-min+30, 60) - 30);                      // passing 12 changes the hour
+    } else moved(mod(Math.round((p.deg-min/2)/30), 12)*60 + min);
+  };
+  svg.onpointerup = svg.onpointercancel = svg.onlostpointercapture = e => { if (e.pointerId === dial.pointer) drop(); };
+  svg.onkeydown = e => {
+    const by = { ArrowRight:5, ArrowLeft:-5, ArrowUp:60, ArrowDown:-60 }[e.key];
+    if (by && !dial.locked) { e.preventDefault(); moved(dial.time+by); }
+  };
+}
+function drop(){ dial.hand = dial.pointer = null; dial.svg.classList.remove("moving","hour","minute"); }
+function lock(){ dial.locked = true; drop(); }
+
+/* ===== 4bb. HINTS =====
+   Each hint looks at the mistake: wrong side, wrong hour or wrong count. */
+const hasSide = t => t%60 !== 0 && t%60 !== 30;
+const sideOf = t => t%60 < 30 ? "PAST" : "TO";
+
+function setHint(t, mine){
+  const m = t%60, my = mine%60;
+  if (m === my) {
+    if (m === 0) return "The minute hand is right. Now move the hour hand.";
+    if (m > 30)  return `The minute hand is right. It is not ${hour(Math.floor(t/60)+1)} yet. Move the hour hand.`;
+    return `The minute hand is right. The hour hand must be just after ${Math.floor(t/60) || 12}.`;
+  }
+  if (m === 0)  return "For o'clock, the minute hand is on 12.";
+  if (m === 30) return "For half past, the minute hand is on 6.";
+  if (hasSide(mine) && sideOf(mine) !== sideOf(t)) return `Your minute hand is on the ${sideOf(mine)} side. We need the ${sideOf(t)} side.`;
+  return m < 30 ? `Minute hand: start at 12 and count on ${m} minutes in fives.`
+                : `Minute hand: start at 12 and count back ${60-m} minutes in fives.`;
+}
+function readHint(t, words){
+  const m = t%60;
+  if (m === 0)  return words.includes("half") ? "The minute hand is on 12. What do we say?" : "Look at the hour hand. Which number is it on?";
+  if (m === 30) return words.includes("half") ? "The hour hand is halfway. Which hour has it just passed?" : "The minute hand is on 6. What do we say?";
+  const ask = m < 30 ? "Which hour has just passed?" : "Which hour is coming next?";
+  return words.includes(sideOf(t).toLowerCase()+" ") && !words.includes(sideOf(t) === "TO" ? " past " : " to ")
+    ? `Yes, we say ${sideOf(t)}. ${ask}` : `The minute hand is on the ${sideOf(t)} side. ${ask}`;
+}
+function showPair(t, mine, design){
+  const one = (cls, title, x) => `<figure class="${cls}">${clockSVG(Math.floor(x/60), x%60, design, { sides:hasSide(t) })}<figcaption><small>${title}</small>${timeWords(x)}</figcaption></figure>`;
+  $("setClock").innerHTML = `<div class="pair">${one("", "Your clock", mine)}${one("ok", "The right clock", t)}</div>`;
+}
+
+/* ===== 4c. CHECKING ANSWERS ===== */
+let tries = 0, marks = [], answered = false, answeredAt = 0;
+const isLast = () => step === questions.length-1;
+function note(id, text, kind){ if (kind === "bad") play($(id).closest(".card"), "shake"); $(id).innerHTML = text.replace(/twenty-five/g, '<span style="white-space:nowrap">$&</span>'); $(id).classList.remove("good","bad"); if (kind) $(id).classList.add(kind); }
+
+// A question is right on the 1st or 2nd try. Two wrong tries make it wrong, and the top bar shows it.
+function mark(right){ marks[step] = right; showDots(); }
+function checkSet(e){
+  if (answered) { if (e.timeStamp-answeredAt > 450) nextStep(); return; }   // a double tap must not skip the feedback
+  const q = questions[step], want = q.t;
+  if (dial.time === want) {
+    tries++; mark(true);
+    note("setNote", `Yes! ${digital(want)} is ${q.words}.`, "good");
+    dial.svg.classList.add("happy"); dial.svg.classList.remove("sides"); sfx.cuckoo();
+  } else if (++tries === 1) {
+    note("setNote", setHint(want, dial.time), "bad"); sfx.wrong();
+    if (hasSide(want)) dial.svg.classList.add("sides");
+    $("btnCheck").disabled = true;                                       // move a hand before checking again
+    return;
+  } else {
+    mark(false);
+    note("setNote", `Not right. Look at both clocks. ${digital(want)} is ${q.words}.`, "bad"); sfx.wrong();
+    showPair(want, dial.time, (step+1)%DESIGNS.length);
+  }
+  answered = true; answeredAt = e.timeStamp; lock();
+  $("btnCheck").textContent = isLast() ? "Finish" : "Next";
+}
+function checkRead(btn){
+  if (answered) return;
+  const q = questions[step], right = btn.textContent === q.words, time = digital(q.t);
+  btn.disabled = true;
+  btn.classList.add(right ? "right" : "wrong");
+  if (right) {
+    tries++; mark(true);
+    note("readNote", `Yes! ${time} is ${q.words}.`, "good");
+    $("readClock").firstElementChild.classList.add("happy"); sfx.cuckoo();
+  } else if (++tries === 1) {
+    if (hasSide(q.t)) $("readClock").firstElementChild.classList.add("sides");
+    sfx.wrong();
+    return note("readNote", readHint(q.t, btn.textContent), "bad");
+  } else {
+    sfx.wrong(); mark(false);
+    note("readNote", `Not right. ${time} is ${q.words}.`, "bad");
+    [...$("options").children].find(o => o.textContent === q.words).classList.add("right");
+  }
+  answered = true;
+  [...$("options").children].forEach(o => o.disabled = true);
+  $("readNext").textContent = isLast() ? "Finish" : "Next";
+  $("readNext").hidden = false;
+}
+
+/* ===== 4d. SOUND AND MUSIC (made with Web Audio, no files) ===== */
+const audio = { ctx:null, sound:null, music:null, timer:null, next:0, beat:0 };
+const MUSIC_LEVEL = .16;
+function wake(){                                                         // browsers allow sound only after a touch
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!audio.ctx) {
+    const c = audio.ctx = new AC(), out = audio.out = c.createDynamicsCompressor();
+    out.connect(c.destination);
+    audio.sound = c.createGain(); audio.sound.gain.value = .5; audio.sound.connect(out);
+    audio.music = c.createGain(); audio.music.gain.value = MUSIC_LEVEL; audio.music.connect(out);
+  }
+  if (audio.ctx.state !== "running" && !document.hidden) audio.ctx.resume();
+  musicOnOff();
+}
+function tone(to, freq, at, len, vol = 1, type = "sine", slide){
+  const c = audio.ctx, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, at);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, at+len);
+  g.gain.setValueAtTime(.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at+.012);
+  g.gain.exponentialRampToValueAtTime(.0001, at+len);
+  o.connect(g).connect(to); o.start(at); o.stop(at+len+.02);
+}
+const fx = play => (...a) => { if (save.sound && audio.ctx) play(audio.ctx.currentTime+.01, ...a); };
+const sfx = {
+  tick:   fx(t => tone(audio.sound, 1500, t, .035, .22, "square", 700)),
+  tap:    fx(t => tone(audio.sound, 420, t, .07, .35, "triangle", 300)),
+  wrong:  fx(t => { tone(audio.sound, 262, t, .2, .4, "triangle"); tone(audio.sound, 208, t+.17, .32, .4, "triangle"); }),
+  cuckoo: fx(t => [0, .75].forEach(d => { tone(audio.sound, 784, t+d, .24, .7); tone(audio.sound, 1568, t+d, .1, .08); tone(audio.sound, 622, t+d+.27, .4, .7); tone(audio.sound, 1244, t+d+.27, .14, .08); })),
+  stars:  fx((t, n) => { for (let i = 0; i < n; i++) [523, 659, 784].forEach((f, k) => tone(audio.sound, f*[1,1.122,1.26][i], t+i*.38+k*.07, .5, .32, "triangle")); })
+};
+// Music box waltz: 16 bars of 3 beats. Numbers are piano keys (60 = middle C), 0 = rest.
+const TUNE = {
+  bass:  [48,45,41,43, 48,40,41,43, 45,40,41,48, 38,43,48,48],
+  chord: [[64,67],[60,64],[60,65],[59,65], [64,67],[59,64],[60,65],[59,62], [60,64],[59,64],[60,65],[60,64], [60,65],[59,65],[60,64],[60,64]],
+  lead:  [76,0,79, 81,0,76, 77,79,77, 74,0,0,  79,0,76, 71,0,74, 72,74,77, 74,0,0,
+          76,0,72, 71,74,76, 77,0,81, 79,0,0,  74,77,81, 79,0,74, 72,0,0,  0,0,0]
+};
+const BEAT = .52, pitch = n => 440*Math.pow(2, (n-69)/12);
+function musicStep(){
+  const c = audio.ctx;
+  if (audio.next < c.currentTime) audio.next = c.currentTime+.08;
+  while (audio.next < c.currentTime+.7) {
+    const b = audio.beat % 48, bar = Math.floor(b/3), t = audio.next, lead = TUNE.lead[b];
+    if (b%3 === 0) tone(audio.music, pitch(TUNE.bass[bar]), t, 1.2, .55, "triangle");
+    else TUNE.chord[bar].forEach(n => tone(audio.music, pitch(n), t, .4, .16, "triangle"));
+    if (lead) { tone(audio.music, pitch(lead), t, 1.1, .42); tone(audio.music, pitch(lead+12), t, .4, .07); }
+    audio.beat++; audio.next += BEAT;
+  }
+}
+function musicOnOff(){
+  if (!audio.ctx) return;
+  if (save.music && !audio.timer) { audio.next = 0; audio.beat = 0; audio.music.gain.setTargetAtTime(MUSIC_LEVEL, audio.ctx.currentTime, .05); audio.timer = setInterval(musicStep, 200); }
+  if (!save.music && audio.timer) { clearInterval(audio.timer); audio.timer = null; audio.music.gain.setTargetAtTime(0, audio.ctx.currentTime, .05); }
+}
+function duck(on){ if (audio.ctx && save.music) audio.music.gain.setTargetAtTime(on ? MUSIC_LEVEL*.2 : MUSIC_LEVEL, audio.ctx.currentTime, .1); }
+["pointerdown","pointerup","keydown"].forEach(e => addEventListener(e, wake, true));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hush(); if (audio.ctx) audio.ctx.suspend(); }
+  else if (audio.ctx) audio.ctx.resume();
+});
+// Every button taps, except those that already make their own sound
+addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.disabled && !b.classList.contains("option") && b.textContent !== "Check") sfx.tap(); }, true);
+
+/* ===== 4e. MOTION ===== */
+function play(el, name){ el.classList.remove(name); void el.getBoundingClientRect(); el.classList.add(name); }
+function confetti(n){
+  const colours = ["#f3b733","#b83a26","#0f6f73","#6d3f7d","#fff6e3","#8cc7cf"], box = $("confetti");
+  box.innerHTML = Array.from({ length:n }, (_, i) =>
+    `<i style="left:${Math.random()*100}%;background:${colours[i%6]};--turn:${Math.round(Math.random()*1400-700)}deg;animation-duration:${(2+Math.random()*2).toFixed(2)}s;animation-delay:${(Math.random()*.9).toFixed(2)}s"></i>`).join("");
+  clearTimeout(confetti.timer); confetti.timer = setTimeout(() => box.innerHTML = "", 5200);
+}
+
+/* ===== 5. SCREENS ===== */
+const SCREENS = ["home","learn","set","read","result","clocks"];
+let current = "home", lastGame = "set", step = 0;
+
+function go(name){
+  current = name;
+  SCREENS.forEach(s => $(s).hidden = s !== name);
+  $("btnHome").hidden = name === "home";
+  hush();
+  if (name === "set" || name === "read") newRound();
+  const steps = { learn:LESSONS.length, set:questions.length, read:questions.length }[name];
+  $("progress").hidden = !steps;
+  if (name === "set" || name === "read") lastGame = name;
+  if (steps) { step = 0; marks = []; showStep(); }
+  $("confetti").innerHTML = "";
+  play($(name), "enter");
+  if (name === "home") { showBest(); $("homeClocks").textContent = `My Clocks: ${save.clocks} of ${DESIGNS.length}`; }
+  if (name === "result") showResult();
+  if (name === "clocks") showClocks();
+}
+function showDots(){
+  const learn = current === "learn", n = (learn ? LESSONS : questions).length, kind = i =>
+    !learn && marks[i] !== undefined ? (marks[i] ? "yes" : "no") + (i === step ? " now" : "") : i < step ? "done" : i === step ? "now" : "";
+  $("progress").innerHTML = Array.from({ length:n }, (_, i) => `<i class="${kind(i)}"></i>`).join("");
+  $("progress").setAttribute("aria-label", `${step+1} of ${n}` + (learn ? "" : `, ${marks.filter(Boolean).length} right`));
+}
+function showStep(){
+  const list = current === "learn" ? LESSONS : questions, q = list[step];
+  showDots();
+  tries = 0; answered = false;
+  if (current === "learn") {
+    hush();
+    $("learnClock").innerHTML = clockSVG(Math.floor(q.t/60), q.t%60, 0, q.show);
+    $("learnTitle").textContent = q.title; $("learnText").innerHTML = q.text;
+    if (q.live) {
+      const say = () => $("learnText").innerHTML = `${q.text}<b class="now">${timeWords(dial.time)}</b>`;
+      makeLive($("learnClock"), 0, say); say();
+    }
+    $("learnBack").hidden = step === 0;
+    $("learnNext").textContent = step === list.length-1 ? "Finish" : "Next";
+  } else if (current === "set") {
+    $("setClock").innerHTML = clockSVG(12, 0, (step+1)%DESIGNS.length);
+    makeLive($("setClock"), q.t === 0 ? 180 : 0, () => $("btnCheck").disabled = false);   // never start on the answer
+    $("setWords").textContent = q.words;
+    note("setNote", "Drag the hands.");
+    $("btnCheck").textContent = "Check"; $("btnCheck").disabled = true;
+  } else {
+    $("readClock").innerHTML = clockSVG(Math.floor(q.t/60), q.t%60, (step+1)%DESIGNS.length);
+    note("readNote", "What time is it?"); $("readNext").hidden = true;
+    $("options").innerHTML = q.options.map(o => `<button class="option">${o}</button>`).join("");
+  }
+}
+function nextStep(){
+  const n = current === "learn" ? LESSONS.length : questions.length;
+  if (++step < n) showStep(); else go(current === "learn" ? "home" : "result");
+}
+function showBest(){ ["set","read"].forEach(g => {
+  $("best_"+g).innerHTML = [1,2,3].map(i => STAR(i <= save.stars[g])).join("");
+  $("best_"+g).setAttribute("aria-label", `${save.stars[g]} of 3 stars`);
+}); }
+function showResult(){
+  const n = questions.length, right = marks.filter(Boolean).length, share = right/n, stars = right === n ? 3 : share >= .7 ? 2 : 1;
+  $("resultTitle").textContent = right === n ? "All fixed!" : stars > 1 ? "Well done!" : "Keep trying!";
+  $("stars").innerHTML = [1,2,3].map(i => STAR(i <= stars)).join("");
+  let text = `${right} of ${n} right.`;
+  if (stars > 1 && save.clocks < DESIGNS.length) {
+    $("prize").innerHTML = clockSVG(10, 10, save.clocks);
+    text += ` New clock: ${DESIGNS[save.clocks++].name}.`;
+  } else {
+    $("prize").innerHTML = TICK;
+    if (stars > 1) text += " You have all 12 clocks!";
+    else text += " Get 7 right to win a clock.";
+  }
+  if (stars === 2) text += ` Get all ${n} right for 3 stars!`;
+  $("prizeText").textContent = text;
+  save.stars[lastGame] = Math.max(save.stars[lastGame], stars);
+  store(); sfx.stars(stars);
+  play($("stars"), "pop");
+  if (stars > 1) confetti(stars === 3 ? 90 : 40);
+}
+function showClocks(){
+  const n = save.clocks, all = DESIGNS.length;
+  $("clockCount").textContent = `${n} of ${all}`;
+  $("howText").textContent = n < all ? "Play a game. Get 7 of 10 right to win the next clock!" : "You have all 12 clocks. Well done!";
+  $("shelf").innerHTML = DESIGNS.map((d, i) =>
+    `<div class="${i < n ? "" : i === n ? "next" : "locked"}">${clockSVG(10,10,i)}<span>${i === n ? "Next" : d.name}</span></div>`).join("");
+}
+
+/* ===== 6. SETTINGS ===== */
+function showSettings(){
+  $("swMusic").setAttribute("aria-checked", save.music);
+  $("swSound").setAttribute("aria-checked", save.sound);
+  $("btnMusic").setAttribute("aria-label", save.music ? "Music is on" : "Music is off");
+  $("btnMusic").innerHTML = `<svg viewBox="0 0 24 24" fill="#3b2417"><path d="M9 4v11.200A3.800 3.800 0 1 0 11.500 18.500V8l7-1.500v6.700A3.800 3.800 0 1 0 21 16.500V1.500z"/>${save.music?"":'<path d="M2 2l20 20" stroke="#b83a26" stroke-width="4" stroke-linecap="round"/>'}</svg>`;
+}
+function flip(key){ save[key] = !save[key]; store(); showSettings(); musicOnOff(); }
+function askReset(on){ $("resetSure").hidden = !on; $("resetAsk").hidden = on; }
+function openSettings(on){ $("settings").hidden = !on; $("app").inert = on; askReset(false); (on ? $("btnClose") : $("btnSettings")).focus({preventScroll:true}); }
+
+/* ===== 7. BUTTONS ===== */
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+$("btnHome").onclick = () => go("home");
+$("learnNext").onclick = nextStep;
+$("learnBack").onclick = () => { step--; showStep(); };
+$("btnSpeak").hidden = !canSpeak;
+$("btnSpeak").onclick = () => speak(LESSONS[step].live ? timeWords(dial.time) : $("learnText").textContent);
+$("btnCheck").onclick = checkSet;
+$("readNext").onclick = nextStep;
+$("options").onclick = e => { const b = e.target.closest(".option"); if (b) checkRead(b); };
+$("btnAgain").onclick = () => go(lastGame);
+$("btnMusic").onclick = $("swMusic").onclick = () => flip("music");
+$("swSound").onclick = () => flip("sound");
+$("btnSettings").onclick = () => openSettings(true);
+$("btnClose").onclick = () => openSettings(false);
+$("settings").onclick = e => { if (e.target === $("settings")) openSettings(false); };
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("settings").hidden) openSettings(false); });
+$("btnReset").onclick = () => askReset(true);
+$("btnResetNo").onclick = () => askReset(false);
+$("btnResetYes").onclick = () => { save.clocks = 0; save.recent = []; save.stars = { set:0, read:0 }; store(); openSettings(false); go("home"); };
+
+/* ===== 8. START ===== */
+$("homeArt").innerHTML = clockSVG(10, 10, 0) + TICK;
+showSettings();
+go("home");
+</script>
+</body>
+</html>
