@@ -555,5 +555,281 @@ document.addEventListener('DOMContentLoaded', () => {
   selectGrade(hash ? hash[1] : 1);
 });
 </script>
+<!-- SNOW: falling snow, mouse/finger wind, snow piling up at the bottom and a little snow plow.
+     Runs by itself from 1 December to the end of February. Test: ?snow=1 (always on), ?snow=fast (piles up quickly), ?snow=0 (off) -->
+<style id="snow-style">
+  /* Icy blue winter look */
+  body.snowy{background:linear-gradient(180deg,#a9cdfd 0%,#c3dafd 22%,#dbe5fd 52%,#d3e2fd 78%,#c4dafc 100%) fixed}
+  body.snowy .games-panel{background:linear-gradient(180deg,rgba(243,247,255,.80),rgba(226,236,254,.72));border-color:rgba(255,255,255,.92);
+    box-shadow:0 12px 0 rgba(70,110,190,.12),0 20px 40px rgba(70,110,190,.16)}
+  body.snowy .games-panel:before{background:rgba(255,236,190,.55)}
+  body.snowy .games-panel:after{background:rgba(205,240,240,.6)}
+  body.snowy .games-head{border-bottom-color:#cdd7ea}
+  body.snowy .games-head p{color:#66738f}
+  body.snowy .signature{color:#5d6c8c}
+  /* Flakes pass over the page and the grade buttons, but behind the game cards and headings */
+  #snow-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
+  body.snowy header,body.snowy .games-head,body.snowy .game-grid,body.snowy .empty-state{z-index:30}
+  body.snowy .section-title{position:relative;z-index:30}
+  /* Snow on the ground and the plow stay in front of everything */
+  #snow-ground{position:fixed;left:0;bottom:0;width:100%;height:120px;pointer-events:none;z-index:40}
+  .snow-toggle{position:fixed;left:16px;bottom:16px;z-index:60;width:46px;height:46px;border-radius:50%;border:3px solid #d5e4ff;cursor:pointer;
+    background:#fff;color:#3f8cff;font-size:22px;line-height:1;padding:0;box-shadow:0 4px 0 rgba(35,48,74,.14);display:flex;align-items:center;justify-content:center}
+  .snow-toggle[aria-pressed="false"]{opacity:.55}
+  .snow-toggle:focus-visible{outline:4px solid #3f8cff;outline-offset:2px}
+  body.snowy .page{padding-bottom:72px}
+  @media(min-width:1051px){body.snowy .signature{bottom:38px}}
+  @media(max-width:620px){.snow-toggle{left:10px;bottom:10px;width:40px;height:40px;font-size:19px}}
+</style>
+<script>
+(function () {
+  'use strict';
+  var q = location.search, ay = new Date().getMonth();
+  if (/[?&]snow=0\b/.test(q)) return;
+  if (!/[?&]snow=(1|fast)\b/.test(q) && ay !== 11 && ay !== 0 && ay !== 1) return;   // Aralık, Ocak, Şubat
+  var hizliKar = /[?&]snow=fast\b/.test(q);
+  var azHareket = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function oku(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function yaz(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  document.body.classList.add('snowy');
+
+  function karYagisi() {
+    var dugme = document.createElement('button');
+    dugme.className = 'snow-toggle';
+    dugme.type = 'button';
+    dugme.textContent = '❄';
+    document.body.appendChild(dugme);
+
+    var acik = oku('m4kSnow') !== '0' && !azHareket;
+    var YERBOY = 120, tuval = null, yerTuval = null, gctx = null, ctx = null, taneler = [], dongu = null, W = 0, H = 0, oran = 1;
+
+    /* Yerde biriken kar: ekranın altı SUTUN px'lik sütunlara bölünür, her birinin kar yüksekliği tutulur */
+    var SUTUN = 4, yer = [], hedefKar = 22, olcek = 1;
+    var arac = null, DONUS_BEKLE = 45,   // sağda bekleme: 60 kare = 1 saniye (ekrana girişle toplam yaklaşık 1,8 sn)
+         savrulan = [], sonAn = 0;
+    /* İmleç / parmak rüzgârı */
+    var ruzgar = { x: 0, y: 0, dx: 0, dy: 0, an: 0 };
+    function izle(e) {
+      var s = performance.now();
+      if (e.type === 'pointermove' && s - ruzgar.an < 120) { ruzgar.dx += e.clientX - ruzgar.x; ruzgar.dy += e.clientY - ruzgar.y; }
+      ruzgar.x = e.clientX; ruzgar.y = e.clientY; ruzgar.an = s;
+    }
+    window.addEventListener('pointermove', izle, { passive: true });
+    window.addEventListener('pointerdown', izle, { passive: true });
+
+    function boyut() {
+      oran = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      tuval.width = W * oran; tuval.height = H * oran;
+      ctx.setTransform(oran, 0, 0, oran, 0, 0);
+      yerTuval.width = W * oran; yerTuval.height = YERBOY * oran;
+      gctx.setTransform(oran, 0, 0, oran, 0, -(H - YERBOY) * oran);
+      var hedef = Math.round(Math.min(380, Math.max(90, W * H / 4200)));
+      olcek = W < 700 ? 0.78 : 1;
+      hedefKar = W < 700 ? 15 : 22;
+      var n = Math.ceil(W / SUTUN) + 1;
+      while (yer.length < n) yer.push(yer.length ? yer[yer.length - 1] : 0);
+      yer.length = n;
+      while (taneler.length < hedef) taneler.push(yeniTane(true));
+      taneler.length = hedef;
+    }
+    function yeniTane(rastgeleY) {
+      var z = Math.random(), r = 1.7 + z * z * 5.3;   // çoğu küçük, birkaçı iri
+      return { x: Math.random() * W, y: rastgeleY ? Math.random() * H : -10, r: r,
+        vx: 0, vy: 0, hiz: 0.4 + r * 0.17, salin: Math.random() * Math.PI * 2, genlik: 0.3 + Math.random() * 0.7, saydam: 0.82 + Math.random() * 0.18 };
+    }
+    /* Düşen tane yere küçük bir tümsek bırakır; yaklaşık 1 dakikada küreme boyuna gelir */
+    function yereDus(x) {
+      var alan = W * hedefKar / (taneler.length * (hizliKar ? 0.5 : 4)), en = 5, orta = Math.round(x / SUTUN);
+      for (var i = -en; i <= en; i++) {
+        var c = orta + i;
+        if (c >= 0 && c < yer.length) yer[c] = Math.min(hedefKar * 1.5, yer[c] + alan / (SUTUN * (en + 1)) * (1 - Math.abs(i) / (en + 1)));
+      }
+    }
+    function yerOturt(k) {   // tepeler yavaşça yanlara kayar, ortalama yüksekliği döndürür
+      var top = 0, onceki = yer[0], g = 0.03 * k;
+      for (var i = 0; i < yer.length; i++) {
+        var v = yer[i], sag = i < yer.length - 1 ? yer[i + 1] : v;
+        yer[i] = v + (onceki + sag - 2 * v) * g;
+        onceki = v; top += v;
+      }
+      return top / yer.length;
+    }
+    function yerCiz() {
+      gctx.beginPath(); gctx.moveTo(0, H + 2);
+      for (var i = 0; i < yer.length; i++) gctx.lineTo(i * SUTUN, H - yer[i]);
+      gctx.lineTo(W, H + 2); gctx.closePath();
+      var g = gctx.createLinearGradient(0, H - hedefKar * 1.4, 0, H);
+      g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#D3E1F8');
+      gctx.fillStyle = g; gctx.fill();
+      gctx.beginPath();
+      for (i = 0; i < yer.length; i++) gctx.lineTo(i * SUTUN, H - yer[i]);
+      gctx.lineWidth = 1.4; gctx.strokeStyle = 'rgba(120,150,210,.6)'; gctx.stroke();
+    }
+
+    /* ---- Kar küreme aracı ---- */
+    var BOY = 74;   // aracın arkasından bıçağın ucuna (ölçeksiz px)
+    function aracYurut(k) {
+      if (!arac) return;
+      if (arac.bekle > 0) {   // sağa vardı: bekle, sonra yüzünü çevirip geri dön
+        arac.bekle -= k;
+        if (arac.bekle > 0) return;
+        arac.yon = -1; arac.yigin = 0; arac.puskur = 0;
+        arac.x = W + 130; arac.sonUc = arac.x - BOY * olcek;
+      }
+      arac.x += arac.yon * arac.hiz * k; arac.yol += arac.hiz * k;
+      var uc = arac.x + arac.yon * BOY * olcek;
+      // bıçağın geçtiği sütunları temizle, karı önündeki yığına ekle
+      var a = Math.max(0, Math.floor(Math.min(arac.sonUc, uc) / SUTUN)), b = Math.min(yer.length - 1, Math.ceil(Math.max(arac.sonUc, uc) / SUTUN));
+      for (var i = a; i <= b; i++) {
+        // giderken karın üst yarısını alır, dönüşte kalanı süpürür
+        var kalan = arac.yon > 0 ? Math.max(1.5, Math.min(yer[i], hedefKar * 0.45)) : 1.5;
+        if (yer[i] > kalan) { arac.yigin = Math.min(1, arac.yigin + (yer[i] - kalan) * SUTUN / 3500); yer[i] = kalan; }
+      }
+      arac.sonUc = uc;
+      if (uc > 0 && uc < W && savrulan.length < 90) {
+        arac.puskur += k;
+        while (arac.puskur > 1) {
+          arac.puskur--;
+          savrulan.push({ x: uc + arac.yon * 6, y: H - 12 * olcek - Math.random() * 8, vx: arac.yon * (1.2 + Math.random() * 2.8),
+            vy: -1.6 - Math.random() * 2.6, r: 1 + Math.random() * 2.2 });
+        }
+      }
+      if (arac.yon > 0 && arac.x > W + 12) arac.bekle = DONUS_BEKLE;
+      else if (arac.yon < 0 && arac.x < -60) arac = null;
+    }
+    function savrulanCiz(k) {
+      gctx.fillStyle = '#fff'; gctx.strokeStyle = 'rgba(120,150,210,.55)'; gctx.lineWidth = 0.8;
+      for (var i = savrulan.length - 1; i >= 0; i--) {
+        var p = savrulan[i];
+        p.vy += 0.13 * k; p.x += p.vx * k; p.y += p.vy * k;
+        if (p.y > H) { savrulan.splice(i, 1); continue; }
+        gctx.beginPath(); gctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); gctx.fill(); gctx.stroke();
+      }
+    }
+    function kutu(x, y, w, h, r, renk) {
+      gctx.beginPath();
+      gctx.moveTo(x + r, y); gctx.arcTo(x + w, y, x + w, y + h, r); gctx.arcTo(x + w, y + h, x, y + h, r);
+      gctx.arcTo(x, y + h, x, y, r); gctx.arcTo(x, y, x + w, y, r); gctx.closePath();
+      gctx.fillStyle = renk; gctx.fill();
+    }
+    function aracCiz() {
+      if (!arac) return;
+      var zip = Math.sin(arac.yol * 0.22) * 0.7, yanik = Math.floor(arac.yol / 22) % 2 === 0;
+      gctx.save();
+      gctx.translate(arac.x, H - 1); gctx.scale(arac.yon * olcek, olcek);
+      // önüne yığılan kar
+      var yb = 8 + arac.yigin * 20;
+      gctx.beginPath(); gctx.moveTo(BOY - 6, 1);
+      gctx.quadraticCurveTo(BOY - 3, -yb, BOY + 5, -yb); gctx.quadraticCurveTo(BOY + 8 + yb * 0.5, -yb * 0.8, BOY + 12 + yb, 1);
+      gctx.closePath(); gctx.fillStyle = '#fff'; gctx.fill(); gctx.lineWidth = 1.4; gctx.strokeStyle = 'rgba(120,150,210,.7)'; gctx.stroke();
+      gctx.translate(0, zip);
+      // tuz kasası
+      gctx.beginPath(); gctx.moveTo(0, -30); gctx.lineTo(34, -30); gctx.lineTo(31, -11); gctx.lineTo(4, -11); gctx.closePath();
+      gctx.fillStyle = '#4D9FFF'; gctx.fill();
+      gctx.beginPath(); gctx.moveTo(2, -30); gctx.quadraticCurveTo(9, -39, 17, -36); gctx.quadraticCurveTo(26, -39, 32, -30); gctx.closePath();
+      gctx.fillStyle = '#fff'; gctx.fill(); gctx.lineWidth = 1; gctx.strokeStyle = 'rgba(120,150,210,.6)'; gctx.stroke();
+      kutu(11, -26, 3, 12, 1, '#2F7FE0'); kutu(20, -26, 3, 12, 1, '#2F7FE0');
+      // şasi, kabin, kaput
+      kutu(0, -13, 62, 6, 2, '#3A3F55');
+      kutu(35, -40, 20, 30, 4, '#FF6B35');
+      kutu(48, -25, 15, 15, 4, '#FF6B35');
+      kutu(35, -16, 28, 3, 1, '#FFD600');
+      kutu(41, -36, 12, 11, 2.5, '#D8F0FF');
+      // sürücü
+      gctx.beginPath(); gctx.arc(46, -28, 3.4, 0, Math.PI * 2); gctx.fillStyle = '#F6C9A0'; gctx.fill();
+      gctx.beginPath(); gctx.arc(46, -29.4, 3.6, Math.PI, 0); gctx.fillStyle = '#E63946'; gctx.fill();
+      gctx.beginPath(); gctx.arc(46, -33.4, 1.4, 0, Math.PI * 2); gctx.fillStyle = '#fff'; gctx.fill();
+      // tepe lambası ve far
+      if (yanik) { gctx.beginPath(); gctx.arc(45, -42, 8, 0, Math.PI * 2); gctx.fillStyle = 'rgba(255,190,40,.35)'; gctx.fill(); }
+      kutu(41.5, -44, 7, 5, 2, yanik ? '#FFC21A' : '#C98A00');
+      kutu(60, -22, 4, 5, 1.5, '#FFF3B0');
+      // bıçak kolu ve bıçak
+      gctx.beginPath(); gctx.moveTo(60, -10); gctx.lineTo(69, -8); gctx.lineWidth = 3; gctx.strokeStyle = '#3A3F55'; gctx.stroke();
+      gctx.beginPath(); gctx.moveTo(72, -22); gctx.quadraticCurveTo(64, -10, 74, 0); gctx.lineWidth = 4.5; gctx.lineCap = 'round'; gctx.strokeStyle = '#FFD600'; gctx.stroke();
+      gctx.translate(0, -zip);
+      // tekerlekler
+      [13, 49].forEach(function (tx) {
+        gctx.save(); gctx.translate(tx, -7); gctx.rotate(arac.yol / 7);
+        gctx.beginPath(); gctx.arc(0, 0, 7.5, 0, Math.PI * 2); gctx.fillStyle = '#23263A'; gctx.fill();
+        gctx.beginPath(); gctx.arc(0, 0, 3.4, 0, Math.PI * 2); gctx.fillStyle = '#C9D2E6'; gctx.fill();
+        gctx.beginPath(); gctx.moveTo(-6, 0); gctx.lineTo(6, 0); gctx.moveTo(0, -6); gctx.lineTo(0, 6);
+        gctx.lineWidth = 1.2; gctx.strokeStyle = '#8089A3'; gctx.stroke(); gctx.restore();
+      });
+      gctx.restore();
+    }
+
+    function ciz(an) {
+      dongu = requestAnimationFrame(ciz);
+      var k = Math.min(3, Math.max(0, ((an || 0) - sonAn) / 16.67)); sonAn = an || 0;   // hız ekran tazelemesinden bağımsız
+      if (document.hidden) { ruzgar.dx = ruzgar.dy = 0; return; }
+      ctx.clearRect(0, 0, W, H);
+      gctx.clearRect(0, H - YERBOY, W, YERBOY);
+      var rx = Math.max(-45, Math.min(45, ruzgar.dx)), ry = Math.max(-45, Math.min(45, ruzgar.dy)), esiyor = rx || ry;
+      ruzgar.dx = ruzgar.dy = 0;
+      var CAP = 150, sonum = Math.pow(0.955, k);
+      for (var i = 0; i < taneler.length; i++) {
+        var t = taneler[i];
+        if (esiyor) {
+          var ux = t.x - ruzgar.x, uy = t.y - ruzgar.y, u = Math.sqrt(ux * ux + uy * uy);
+          if (u < CAP) {
+            var guc = (1 - u / CAP) * (1.5 - t.r * 0.18), it = Math.min(1, (Math.abs(rx) + Math.abs(ry)) / 30) * 0.7;
+            t.vx = Math.max(-9, Math.min(9, t.vx + (rx * 0.11 + ux / (u + 1) * it) * guc));
+            t.vy = Math.max(-9, Math.min(9, t.vy + (ry * 0.11 + uy / (u + 1) * it) * guc));
+          }
+        }
+        t.vx *= sonum; t.vy *= sonum;
+        t.salin += 0.012 * k;
+        t.y += (t.hiz + t.vy) * k; t.x += (Math.sin(t.salin) * t.genlik + t.vx) * k;
+        if (t.x < -10) t.x = W + 9; else if (t.x > W + 10) t.x = -9;
+        if (t.y > H - (yer[Math.round(t.x / SUTUN)] || 0)) { yereDus(t.x); taneler[i] = yeniTane(false); continue; }
+        ctx.globalAlpha = t.saydam;
+        ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff'; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      var ort = yerOturt(k);
+      if (!arac && ort > hedefKar) {
+        var bas = -130;
+        arac = { x: bas, yon: 1, bekle: 0, hiz: Math.max(1.5, Math.min(2.8, W / 560)), yol: 0, yigin: 0, puskur: 0, sonUc: bas + BOY * olcek };
+      }
+      aracYurut(k);
+      yerCiz(); savrulanCiz(k); aracCiz();
+    }
+    function baslat() {
+      if (!tuval) {
+        tuval = document.createElement('canvas');
+        tuval.id = 'snow-canvas';
+        tuval.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(tuval);
+        ctx = tuval.getContext('2d');
+        yerTuval = document.createElement('canvas');
+        yerTuval.id = 'snow-ground';
+        yerTuval.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(yerTuval);
+        gctx = yerTuval.getContext('2d');
+        window.addEventListener('resize', function () { if (tuval) boyut(); });
+      }
+      tuval.style.display = yerTuval.style.display = '';
+      boyut();
+      if (!dongu) ciz();
+    }
+    function durdur() {
+      if (dongu) cancelAnimationFrame(dongu);
+      dongu = null;
+      if (tuval) tuval.style.display = yerTuval.style.display = 'none';
+    }
+    function guncelle() {
+      dugme.setAttribute('aria-pressed', acik ? 'true' : 'false');
+      dugme.title = acik ? 'Stop the snow' : 'Let it snow';
+      dugme.setAttribute('aria-label', dugme.title);
+      if (acik) baslat(); else durdur();
+    }
+    dugme.addEventListener('click', function () { acik = !acik; yaz('m4kSnow', acik ? '1' : '0'); guncelle(); });
+    guncelle();
+  }
+  karYagisi();
+})();
+</script>
 </body>
 </html>
